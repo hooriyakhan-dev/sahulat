@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import type { ServiceItem } from './types';
+import type { ServiceItem } from './types.js';
 
 export interface ConciergeTurn {
   role: 'user' | 'assistant';
@@ -419,3 +419,4 @@ export async function askSahulatConcierge(
 
   return deterministicCatalogReply(userMessage, services);
 }
+

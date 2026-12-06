@@ -8,7 +8,7 @@ import type {
   ServiceItem,
   UserRecord,
   WalletTransaction,
-} from './types';
+} from './types.js';
 
 interface LocalStoreShape {
   users: UserRecord[];
@@ -727,3 +727,4 @@ class SahulatRepository {
 }
 
 export const db = new SahulatRepository();
+
