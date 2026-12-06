@@ -1,0 +1,259 @@
+{
+  "users": [
+    {
+      "id": "usr_822f45e1-6b68-45f6-96ea-e8827c80184e",
+      "name": "zamil",
+      "email": "zamil@gmail.com",
+      "phone": "03023481059",
+      "role": "provider",
+      "approvalStatus": "pending",
+      "specialty": "Master Plumbing, Geyser & RO Filtration",
+      "city": "Karachi",
+      "cnic": "1234555555555",
+      "walletBalance": 0,
+      "available": true,
+      "docsSubmitted": true,
+      "passwordHash": "8dc8ff90ec339973d20bfcd8bcbdc9ac:c4ee16127aaae9a7f502ab11ab63fd3385ee0f50db1d971cf24cf57f6cbb5ec4832cfada7db1da8dd6e0000762e7107a9f79112757eaaf1e29fe692a8f4b50bc",
+      "createdAt": "2026-12-06T09:34:22.318Z"
+    },
+    {
+      "id": "usr_fa6459cc-4ef1-41f5-9855-2fc91ff0324e",
+      "name": "Muhammad tayyab khan Hooriya",
+      "email": "hooriyakhandev@gmail.com",
+      "phone": "03023481059",
+      "role": "customer",
+      "approvalStatus": "approved",
+      "city": "Karachi",
+      "walletBalance": 0,
+      "available": true,
+      "docsSubmitted": false,
+      "passwordHash": "fa4ca0e9b2d688a07c2cdc0fd04de779:befad4bfd9796d3bf9e872a426cb84407b2321e6d9c42f3bd93d8a8d5c78472c2a00d6af0bad8e02e67f281d8877ce56e89d4ee415c0182a2f1bb05d603bf5eb",
+      "createdAt": "2026-12-06T09:43:54.398Z"
+    }
+  ],
+  "services": [
+    {
+      "id": "svc_plumbing_filtration",
+      "title": "Master Plumbing, Geyser & RO Filtration",
+      "category": "Home Care",
+      "basePrice": 2100,
+      "durationMins": 60,
+      "summary": "Acoustic leak diagnostics, concealed mixer valve servicing, water pressure pump tuning, and under-sink RO membrane replacement.",
+      "includedSteps": [
+        "Acoustic leak & pressure drop check",
+        "TDS water quality test & cartridge flush",
+        "Fixture seal and trap inspection"
+      ],
+      "imageUrl": "/src/assets/images/service_plumbing_repair_1796539765553.jpg",
+      "rating": 4.9,
+      "reviewCount": 248,
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "svc_clinical_nurse",
+      "title": "In-Home Clinical Nursing & Vitals Check",
+      "category": "Clinical Health",
+      "basePrice": 3200,
+      "durationMins": 60,
+      "summary": "Licensed RN visit for post-operative wound dressing, IV/IM administration, catheter care, blood pressure profiling, and vitals log.",
+      "includedSteps": [
+        "Digital vitals & oxygen saturation check",
+        "Sterile dressing or prescribed infusion care",
+        "Written care summary for your physician"
+      ],
+      "imageUrl": "/src/assets/images/service_health_visit_1796539763650.jpg",
+      "rating": 4.9,
+      "reviewCount": 192,
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "svc_electrical_hvac",
+      "title": "Precision Electrical & Inverter HVAC Diagnostic",
+      "category": "Home Care",
+      "basePrice": 2400,
+      "durationMins": 75,
+      "summary": "Certified engineer inspection for circuit breakers, UPS/solar hybrid load balancing, earthing audits, and split-inverter AC tune-ups.",
+      "includedSteps": [
+        "Thermal load & voltage stability testing",
+        "Breaker panel safety & earthing audit",
+        "Filter & condenser coil performance tune-up"
+      ],
+      "imageUrl": "/src/assets/images/service_electrical_hvac_1796539763164.jpg",
+      "rating": 4.8,
+      "reviewCount": 284,
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "svc_deep_sanitization",
+      "title": "Hospital-Grade Steam & Kitchen Sanitization",
+      "category": "Sanitization",
+      "basePrice": 3800,
+      "durationMins": 120,
+      "summary": "Chemical-safe 160°C dry-vapor decontamination for stone countertops, range hoods, nurseries, mattresses, and overhead water tanks.",
+      "includedSteps": [
+        "160°C dry-vapor surface sterilization",
+        "Food-safe degreasing of kitchen surfaces",
+        "HEPA allergen extraction on upholstery"
+      ],
+      "imageUrl": "/src/assets/images/service_deep_sanitization_1796539764001.jpg",
+      "rating": 4.9,
+      "reviewCount": 176,
+      "active": true,
+      "featured": true
+    },
+    {
+      "id": "svc_carpentry_craft",
+      "title": "Master Carpentry, Smart Locks & Cabinetry",
+      "category": "Home Care",
+      "basePrice": 2300,
+      "durationMins": 70,
+      "summary": "Biometric smart door lock installation, architectural hinge realignment, drawer runner replacement, and custom hardwood repair.",
+      "includedSteps": [
+        "Precision mortise alignment & lock calibration",
+        "Soft-close cabinet hardware adjustment",
+        "Dust-contained finish cleanup"
+      ],
+      "imageUrl": "/src/assets/images/service_carpentry_craft_1796540221859.jpg",
+      "rating": 4.8,
+      "reviewCount": 134,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "svc_appliance_tech",
+      "title": "Major Appliance, Washer & Cooling Repair",
+      "category": "Home Care",
+      "basePrice": 2600,
+      "durationMins": 65,
+      "summary": "Component-level diagnostics for inverter refrigerators, front-load washing machines, dishwashers, and built-in ovens.",
+      "includedSteps": [
+        "Inverter PCB & compressor amperage check",
+        "Drum bearing, inlet valve & drain filter service",
+        "30-day workmanship warranty slip"
+      ],
+      "imageUrl": "/src/assets/images/service_appliance_tech_1796540222303.jpg",
+      "rating": 4.8,
+      "reviewCount": 165,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "svc_physiotherapy",
+      "title": "Home Orthopedic & Elder Physiotherapy",
+      "category": "Clinical Health",
+      "basePrice": 3600,
+      "durationMins": 50,
+      "summary": "One-on-one rehabilitation session for joint replacement recovery, stroke mobility, back pain relief, and senior balance training.",
+      "includedSteps": [
+        "Range-of-motion baseline assessment",
+        "Guided manual therapy & resistance routine",
+        "7-day home recovery exercise sheet"
+      ],
+      "imageUrl": "/src/assets/images/service_elder_physio_1796540222324.jpg",
+      "rating": 4.9,
+      "reviewCount": 129,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "svc_diagnostic_lab",
+      "title": "Morning Home Lab Sample & Phlebotomy",
+      "category": "Clinical Health",
+      "basePrice": 1500,
+      "durationMins": 25,
+      "summary": "Painless fasting blood draw, HbA1c, lipid profile, CBC, and culture collection from home with cold-chain lab transport.",
+      "includedSteps": [
+        "Single-use sterile vacuum phlebotomy kit",
+        "Temperature-controlled sample transit",
+        "Same-evening digital report dispatch"
+      ],
+      "imageUrl": "/src/assets/images/service_health_visit_1796539763650.jpg",
+      "rating": 4.9,
+      "reviewCount": 342,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "svc_elder_attendant",
+      "title": "12-Hour Trained Elder Care Attendant",
+      "category": "Clinical Health",
+      "basePrice": 4500,
+      "durationMins": 720,
+      "summary": "Background-verified caregiving shift covering medication reminders, assisted mobility, meal prep, and vital charting for seniors.",
+      "includedSteps": [
+        "Hourly mobility & hydration log",
+        "Timed prescription & glucose checks",
+        "Family handoff summary at shift end"
+      ],
+      "imageUrl": "/src/assets/images/service_elder_physio_1796540222324.jpg",
+      "rating": 4.9,
+      "reviewCount": 112,
+      "active": true,
+      "featured": false
+    },
+    {
+      "id": "svc_pest_shield",
+      "title": "Odorless Termite & Household Pest Shield",
+      "category": "Sanitization",
+      "basePrice": 3400,
+      "durationMins": 90,
+      "summary": "Child- and pet-safe gel baiting and perimeter barrier treatment targeting termites, roaches, and mosquitoes with 90-day coverage.",
+      "includedSteps": [
+        "Moisture & entry-point thermal sweep",
+        "Odorless botanical & gel micro-dosing",
+        "90-day complimentary follow-up check"
+      ],
+      "imageUrl": "/src/assets/images/service_deep_sanitization_1796539764001.jpg",
+      "rating": 4.8,
+      "reviewCount": 154,
+      "active": true,
+      "featured": false
+    }
+  ],
+  "bookings": [],
+  "auditLogs": [
+    {
+      "id": "aud_53e6c9a6-a1b0-411f-9858-a61600b9fa97",
+      "actorId": "usr_fa6459cc-4ef1-41f5-9855-2fc91ff0324e",
+      "actorName": "Muhammad tayyab khan Hooriya",
+      "actorRole": "customer",
+      "action": "USER_REGISTERED",
+      "targetType": "user",
+      "targetId": "usr_fa6459cc-4ef1-41f5-9855-2fc91ff0324e",
+      "details": "customer account registered (approved)",
+      "createdAt": "2026-12-06T09:43:54.398Z"
+    },
+    {
+      "id": "aud_d5bad595-b286-450b-b816-04fd923a7987",
+      "actorId": "usr_822f45e1-6b68-45f6-96ea-e8827c80184e",
+      "actorName": "zamil",
+      "actorRole": "provider",
+      "action": "USER_REGISTERED",
+      "targetType": "user",
+      "targetId": "usr_822f45e1-6b68-45f6-96ea-e8827c80184e",
+      "details": "provider account registered (pending)",
+      "createdAt": "2026-12-06T09:34:22.318Z"
+    }
+  ],
+  "walletTransactions": [],
+  "notifications": [
+    {
+      "id": "ntf_a85de390-3e53-4c91-b880-1776b518e62a",
+      "targetRole": "customer",
+      "targetUserId": "usr_fa6459cc-4ef1-41f5-9855-2fc91ff0324e",
+      "message": "Welcome to Sahulat, Muhammad tayyab khan Hooriya! Explore verified home & clinical care or top up your Wallet.",
+      "read": false,
+      "createdAt": "2026-12-06T09:43:54.398Z"
+    },
+    {
+      "id": "ntf_0de94654-b4c0-4268-99f0-426b25161f30",
+      "targetRole": "admin",
+      "message": "New provider zamil (Master Plumbing, Geyser & RO Filtration) awaits CNIC verification.",
+      "read": false,
+      "createdAt": "2026-12-06T09:34:22.318Z"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sahulat — Home & Health Services",
+  "description": "Verified home maintenance and in-home clinical care marketplace with role-based dispatch, live job tracking, and Sahulat AI concierge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

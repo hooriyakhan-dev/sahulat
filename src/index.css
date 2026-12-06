@@ -1,0 +1,392 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0B0708;
+  --color-wine: #5E0B1E;
+  --color-wined: #2A0710;
+  --color-cream: #F2ECE2;
+  --color-paper: #FAF7F1;
+  --color-gold: #C23A52;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html,
+  body {
+    background-color: #F2ECE2;
+    background-image:
+      radial-gradient(at 8% 6%, rgba(194, 58, 82, 0.08) 0px, transparent 42%),
+      radial-gradient(at 92% 14%, rgba(94, 11, 30, 0.07) 0px, transparent 44%),
+      radial-gradient(at 50% 62%, rgba(255, 255, 255, 0.55) 0px, transparent 55%),
+      radial-gradient(at 85% 92%, rgba(194, 58, 82, 0.06) 0px, transparent 46%);
+    background-attachment: fixed;
+    color: #0B0708;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-serif {
+    font-family: var(--font-serif);
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Multi-Layer Frosted Liquid Glass System */
+.glass-nav-cream {
+  background: linear-gradient(
+    135deg,
+    rgba(250, 247, 241, 0.72) 0%,
+    rgba(242, 236, 226, 0.62) 55%,
+    rgba(250, 247, 241, 0.78) 100%
+  );
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(94, 11, 30, 0.06),
+    0 12px 36px -8px rgba(42, 7, 16, 0.14);
+}
+
+.glass-nav-scrolled {
+  background: linear-gradient(
+    135deg,
+    rgba(250, 247, 241, 0.84) 0%,
+    rgba(242, 236, 226, 0.78) 55%,
+    rgba(250, 247, 241, 0.88) 100%
+  );
+  backdrop-filter: blur(30px) saturate(195%);
+  -webkit-backdrop-filter: blur(30px) saturate(195%);
+  border: 1px solid rgba(94, 11, 30, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 16px 40px -10px rgba(42, 7, 16, 0.18);
+}
+
+.glass-surface {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 253, 249, 0.76) 0%,
+    rgba(250, 247, 241, 0.58) 100%
+  );
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(94, 11, 30, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 32px -12px rgba(42, 7, 16, 0.12);
+}
+
+.glass-surface-strong {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 254, 251, 0.88) 0%,
+    rgba(250, 247, 241, 0.78) 100%
+  );
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(94, 11, 30, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 20px 44px -12px rgba(42, 7, 16, 0.16);
+}
+
+.glass-dark {
+  background: linear-gradient(
+    145deg,
+    rgba(28, 10, 15, 0.76) 0%,
+    rgba(11, 7, 8, 0.84) 100%
+  );
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 20px 48px -12px rgba(0, 0, 0, 0.35);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.glass-pill-light {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(11, 7, 8, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+@keyframes mq {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.mq {
+  animation: mq 42s linear infinite;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+@keyframes sparklePulse {
+  0%,
+  100% {
+    transform: scale(0.75) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.2) rotate(18deg);
+    opacity: 1;
+  }
+}
+
+.animate-sparkle {
+  animation: sparklePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes ecgFlow {
+  0% {
+    stroke-dashoffset: 620;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-ecg {
+  stroke-dasharray: 620;
+  animation: ecgFlow 3.2s linear infinite;
+}
+
+@keyframes waterFlow {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-water-flow {
+  animation: waterFlow 6s linear infinite;
+}
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 4.5s linear infinite;
+}
+
+@keyframes brushDraw {
+  from {
+    stroke-dashoffset: 480;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-brush-draw {
+  stroke-dasharray: 480;
+  animation: brushDraw 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ticket {
+  position: relative;
+  background: #FAF7F1;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(20, 11, 13, 0.12);
+}
+
+.ticket::before,
+.ticket::after {
+  content: "";
+  position: absolute;
+  top: var(--cut, 68%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #F2ECE2;
+  border: 1px solid rgba(20, 11, 13, 0.12);
+}
+
+.ticket::before {
+  left: -13px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.ticket::after {
+  right: -13px;
+  clip-path: inset(0 50% 0 0);
+}
+
+/* Refined Card Elevation (smooth architectural feel, zero jitter) */
+.tilt {
+  position: relative;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.25s ease;
+}
+
+.tilt:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 44px rgba(42, 7, 16, 0.09);
+}
+
+.nl {
+  position: relative;
+}
+
+.nl::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2.5px;
+  background: linear-gradient(90deg, #5E0B1E, #C23A52);
+  border-radius: 999px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nl:hover::after,
+.nl.on::after {
+  transform: scaleX(1);
+}
+
+button.bg-wine,
+button.bg-gold,
+button.bg-cream,
+button.bg-ink {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+button.bg-wine::before,
+button.bg-gold::before,
+button.bg-cream::before,
+button.bg-ink::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.26) 50%, transparent 70%);
+  transform: translateX(-130%);
+  transition: transform 0.55s ease;
+}
+
+button.bg-wine:hover::before,
+button.bg-gold:hover::before,
+button.bg-cream:hover::before,
+button.bg-ink:hover::before {
+  transform: translateX(130%);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+@keyframes op {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.orb-ping {
+  animation: op 2s infinite;
+}
+
+@keyframes sp {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orb-spin {
+  animation: sp 5s linear infinite;
+}
+
+.ov {
+  overflow-x: auto;
+}
+
+@media print {
+  header,
+  nav,
+  button.fixed,
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .mq,
+  .orb-ping,
+  .orb-spin,
+  .animate-float-slow,
+  .animate-sparkle,
+  .animate-ecg,
+  .animate-water-flow,
+  .animate-spin-slow,
+  .animate-brush-draw {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,177 @@
+export type UserRole = 'customer' | 'provider' | 'admin';
+
+export type ApprovalStatus = 'approved' | 'pending' | 'suspended';
+
+export type ServiceCategory = 'Home Care' | 'Clinical Health' | 'Sanitization';
+
+export type UrgencyLevel = 'standard' | 'priority' | 'emergency';
+
+export type PaymentMethod = 'wallet' | 'jazzcash' | 'easypaisa' | 'cash';
+
+export type BookingStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'en_route'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
+
+export interface SavedAddress {
+  id: string;
+  label: string;
+  city: string;
+  address: string;
+}
+
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  approvalStatus: ApprovalStatus;
+  specialty?: string;
+  city?: string;
+  address?: string;
+  emergencyContact?: string;
+  savedAddresses?: SavedAddress[];
+  cnic?: string;
+  walletBalance: number;
+  available?: boolean;
+  docsSubmitted?: boolean;
+  createdAt: string;
+}
+
+export interface PublicProvider {
+  id: string;
+  name: string;
+  specialty: string;
+  city: string;
+  approvalStatus: ApprovalStatus;
+  rating: number;
+  jobsCompleted: number;
+  basePrice: number;
+  experienceYears: number;
+  available: boolean;
+}
+
+export interface ServiceItem {
+  id: string;
+  title: string;
+  category: ServiceCategory;
+  basePrice: number;
+  durationMins: number;
+  summary: string;
+  includedSteps: string[];
+  imageUrl?: string;
+  rating: number;
+  reviewCount: number;
+  active: boolean;
+  featured: boolean;
+}
+
+export interface BookingRecord {
+  id: string;
+  referenceCode: string;
+  serviceId: string;
+  serviceTitle: string;
+  serviceCategory: ServiceCategory;
+  customerId: string;
+  customerName: string;
+  providerId?: string;
+  providerName?: string;
+  status: BookingStatus;
+  urgency: UrgencyLevel;
+  payMethod: PaymentMethod;
+  scheduledDate: string;
+  scheduledSlot: string;
+  address: string;
+  city: string;
+  notes: string;
+  totalPrice: number;
+  voucherCode?: string;
+  discountAmount?: number;
+  verificationPin?: string;
+  completionNotes?: string;
+  checklistCompleted?: string[];
+  rating?: number;
+  reviewComment?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  userId: string;
+  title: string;
+  amount: number;
+  method: string;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  targetRole: UserRole;
+  targetUserId?: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: string;
+  targetType: 'booking' | 'service' | 'user' | 'auth' | 'wallet';
+  targetId: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface AdminCityMetric {
+  city: string;
+  bookings: number;
+  revenue: number;
+  providers: number;
+  customers: number;
+}
+
+export interface AdminCategoryMetric {
+  category: ServiceCategory;
+  bookings: number;
+  revenue: number;
+  activeServices: number;
+}
+
+export interface AdminOverviewData {
+  kpis: {
+    grossVolume: number;
+    commissionEarned: number;
+    totalBookings: number;
+    activeJobs: number;
+    completedCount: number;
+    cancelledCount?: number;
+    pendingProviders: number;
+    approvedProviders: number;
+    totalCustomers: number;
+    activeServices: number;
+    totalWalletLiability?: number;
+    avgOrderValue?: number;
+    completionRate?: number;
+  };
+  cityBreakdown?: AdminCityMetric[];
+  categoryBreakdown?: AdminCategoryMetric[];
+  providers: PublicUser[];
+  customers: PublicUser[];
+  services: ServiceItem[];
+  auditLogs: AuditLogEntry[];
+  walletTransactions?: WalletTransaction[];
+}
+
+export interface ConciergeResponse {
+  reply: string;
+  recommendedServiceId: string;
+  suggestedAction: 'none' | 'book_service' | 'open_portal';
+}
