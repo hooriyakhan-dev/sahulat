@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createApiRouter } from './server/routes';
+import { createApiRouter } from './server/routes.js';
 
 export function createApp() {
   const app = express();
