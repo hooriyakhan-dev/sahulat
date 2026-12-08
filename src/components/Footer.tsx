@@ -1,52 +1,11 @@
-import { useState } from 'react';
-import { Check, Copy, Download, Loader2 } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { Logo } from './SahulatDefs';
 import type { PublicRoute } from './Header';
 
 export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
-  const [dlState, setDlState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
-  const [copiedUrl, setCopiedUrl] = useState(false);
-
   const go = (route: PublicRoute) => {
     setPub(route);
     window.scrollTo(0, 0);
-  };
-
-  const handleDownloadZip = async () => {
-    if (dlState === 'loading') return;
-    setDlState('loading');
-    try {
-      let res = await fetch('/api/project-zip');
-      if (!res.ok) {
-        res = await fetch('/sahulat-fullstack.zip');
-      }
-      if (!res.ok) {
-        throw new Error('Archive unavailable');
-      }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'sahulat-fullstack.zip';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => window.URL.revokeObjectURL(url), 4000);
-      setDlState('done');
-      window.setTimeout(() => setDlState('idle'), 3000);
-    } catch {
-      setDlState('error');
-      window.setTimeout(() => setDlState('idle'), 3000);
-    }
-  };
-
-  const handleCopyLink = () => {
-    const directUrl = `${window.location.origin}/api/project-zip`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(directUrl).catch(() => {});
-    }
-    setCopiedUrl(true);
-    window.setTimeout(() => setCopiedUrl(false), 2200);
   };
 
   const columns: Array<[string, Array<[PublicRoute, string]>]> = [
@@ -55,16 +14,16 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
       [
         ['cleaning', 'Cleaning & Brush Studio'],
         ['plumbing', 'Plumbing & Water Lab'],
-        ['clinical', 'Doctor & Clinical Care'],
+        ['clinical', 'Doctor, Physio & Beautician'],
         ['services', 'All Services'],
       ],
     ],
     [
-      'New Features',
+      'Platform Tools',
       [
         ['packages', 'Smart Bundles (-15%)'],
         ['track', 'Live Order Tracker'],
-        ['providers', 'Verified Providers'],
+        ['providers', 'Verified Specialists'],
         ['pricing', 'Pricing & Vouchers'],
       ],
     ],
@@ -74,62 +33,32 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
         ['about', 'About Sahulat'],
         ['help', 'Help & AI Support'],
         ['login', 'Log in'],
-        ['register', 'Sign up / Apply'],
+        ['register', 'Sign up / Join Fleet'],
       ],
     ],
   ];
 
   return (
-    <footer className="bg-ink text-cream overflow-hidden">
+    <footer className="bg-ink text-cream overflow-hidden border-t border-white/10">
       <div className="max-w-6xl mx-auto px-5 pt-14 grid md:grid-cols-4 gap-8">
         <div>
           <Logo surface="dark" size="lg" onClick={() => go('home')} />
-          <p className="mt-4 text-sm text-cream/60 leading-relaxed">
-            One platform for everyday home maintenance, brush steam cleaning, and in-home clinical care across Pakistan.
+          <p className="mt-4 text-sm text-cream/65 leading-relaxed">
+            One platform for everyday home maintenance, steam sanitization, certified beauticians, and in-home clinical healthcare across Pakistan.
           </p>
-          <div className="mt-5 glass-pill rounded-2xl p-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadZip}
-                className="inline-flex items-center gap-2 text-xs font-bold bg-wine hover:bg-gold text-cream rounded-full px-4 py-2.5 shadow-lg transition"
-              >
-                {dlState === 'loading' ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : dlState === 'done' ? (
-                  <Check className="w-3.5 h-3.5" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {dlState === 'loading'
-                    ? 'Preparing ZIP...'
-                    : dlState === 'done'
-                      ? 'Downloaded ZIP!'
-                      : dlState === 'error'
-                        ? 'Retry ZIP Download'
-                        : 'Download Full-Stack ZIP'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 text-[11px] font-semibold border border-white/25 text-cream/90 hover:text-white rounded-full px-3 py-2 transition"
-                title="Copy direct ZIP URL"
-              >
-                {copiedUrl ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedUrl ? 'URL Copied' : 'Copy ZIP URL'}</span>
-              </button>
-            </div>
-            <div className="mt-2">
-              <a
-                href="/api/project-zip"
-                download="sahulat-fullstack.zip"
-                className="text-[11px] text-cream/65 hover:text-gold underline underline-offset-2 font-mono"
-              >
-                Direct link: /api/project-zip
-              </a>
-            </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <span className="glass-pill inline-flex items-center gap-1.5 text-[11px] font-bold text-cream px-3 py-1.5 rounded-full">
+              <ShieldCheck className="w-3.5 h-3.5 text-gold" />
+              <span>CNIC &amp; PMDC Verified</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => go('services')}
+              className="inline-flex items-center gap-1 text-[11px] font-bold bg-wine hover:bg-wined text-cream px-3.5 py-1.5 rounded-full transition"
+            >
+              <span>Book a Specialist</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
           </div>
         </div>
 
@@ -155,7 +84,7 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
       </div>
 
       <div className="text-center text-xs text-cream/40 py-4 border-t border-white/10">
-        © {new Date().getFullYear()} Sahulat · Verified Home &amp; Health Services
+        © {new Date().getFullYear()} Sahulat · Verified Home, Beauty &amp; Healthcare Services
       </div>
     </footer>
   );

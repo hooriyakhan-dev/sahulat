@@ -358,6 +358,52 @@ button:active {
 
 .ov {
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ov::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+@keyframes emergencyPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(194, 58, 82, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(194, 58, 82, 0);
+  }
+}
+
+.emergency-beacon {
+  animation: emergencyPulse 2s ease-in-out infinite;
+}
+
+@keyframes glassSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.glass-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  animation: glassSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
 }
 
 @media print {

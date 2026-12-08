@@ -82,6 +82,9 @@ export interface BookingRecord {
   providerName?: string;
   status: BookingStatus;
   urgency: UrgencyLevel;
+  isEmergency?: boolean;
+  scopeUnits?: number;
+  addons?: string[];
   payMethod: PaymentMethod;
   scheduledDate: string;
   scheduledSlot: string;
@@ -94,10 +97,59 @@ export interface BookingRecord {
   verificationPin?: string;
   completionNotes?: string;
   checklistCompleted?: string[];
+  beforePhotoUrl?: string;
+  afterPhotoUrl?: string;
+  rescheduledAt?: string;
+  rescheduleCount?: number;
+  rescheduleReason?: string;
   rating?: number;
   reviewComment?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  bookingId: string;
+  serviceId: string;
+  serviceTitle: string;
+  customerId: string;
+  customerName: string;
+  providerId?: string;
+  providerName?: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface MaintenanceReminder {
+  dueDate: string;
+  title: string;
+  reason: string;
+  intervalDays: number;
+}
+
+export interface ServicePassportRecord {
+  id: string;
+  bookingId: string;
+  referenceCode: string;
+  customerId: string;
+  customerName: string;
+  providerId?: string;
+  providerName?: string;
+  serviceId: string;
+  serviceTitle: string;
+  serviceCategory: ServiceCategory;
+  bookingDate: string;
+  completedAt: string;
+  finalPrice: number;
+  workSummary: string;
+  checklistCompleted?: string[];
+  beforePhotoUrl?: string;
+  afterPhotoUrl?: string;
+  isEmergency?: boolean;
+  maintenanceReminder?: MaintenanceReminder | null;
+  createdAt: string;
 }
 
 export interface WalletTransaction {
@@ -124,7 +176,7 @@ export interface AuditLogEntry {
   actorName: string;
   actorRole: UserRole;
   action: string;
-  targetType: 'booking' | 'service' | 'user' | 'auth' | 'wallet';
+  targetType: 'booking' | 'service' | 'user' | 'auth' | 'wallet' | 'passport' | 'review';
   targetId: string;
   details: string;
   createdAt: string;
@@ -173,5 +225,5 @@ export interface AdminOverviewData {
 export interface ConciergeResponse {
   reply: string;
   recommendedServiceId: string;
-  suggestedAction: 'none' | 'book_service' | 'open_portal';
+  suggestedAction: 'none' | 'book_service' | 'open_portal' | 'emergency_dispatch';
 }

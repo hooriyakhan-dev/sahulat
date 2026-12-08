@@ -12,6 +12,7 @@ import type {
   WalletTransaction,
 } from './types/sahulat';
 import { AuthPage } from './components/AuthPage';
+import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { Footer } from './components/Footer';
 import { PortalNav, PubHeader, type PublicRoute } from './components/Header';
 import { LandingPage } from './components/LandingPage';
@@ -60,6 +61,10 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [serviceTheme, setServiceTheme] = useState<TradeTheme>('cleaning');
   const [heroReplayKey, setHeroReplayKey] = useState(0);
+  const [emergencyTriggerKey, setEmergencyTriggerKey] = useState(0);
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(
+    import.meta.env.VITE_WHATSAPP_NUMBER || '923001234567'
+  );
 
   const firstRenderRef = useRef(true);
 
@@ -72,8 +77,10 @@ export default function App() {
     if (theme === 'cleaning') return SAHULAT_IMAGES.clean;
     if (theme === 'plumbing') return SAHULAT_IMAGES.plumb;
     if (theme === 'doctor') return SAHULAT_IMAGES.doc;
+    if (theme === 'beauty') return SAHULAT_IMAGES.facial;
     if (theme === 'carpentry') return SAHULAT_IMAGES.carpenter;
-    return SAHULAT_IMAGES.elec;
+    if (theme === 'electrical') return SAHULAT_IMAGES.elec;
+    return SAHULAT_IMAGES.glassBanner;
   };
 
   const showToast = useCallback((msg: string) => {
@@ -83,17 +90,21 @@ export default function App() {
     }, 3000);
   }, []);
 
-  // Load initial public catalog + bootstrap status + approved providers
+  // Load initial public catalog + bootstrap status + approved providers + public config
   const refreshPublic = useCallback(async () => {
     try {
-      const [svcRes, provRes, bootRes] = await Promise.all([
+      const [svcRes, provRes, bootRes, cfgRes] = await Promise.all([
         api.listServices(),
         api.listPublicProviders(),
         api.getBootstrapStatus(),
+        api.getPublicConfig().catch(() => ({ whatsappNumber: '' })),
       ]);
       setServices(svcRes.services);
       setProviders(provRes.providers);
       setNeedsAdminSetup(bootRes.needsAdminSetup);
+      if (cfgRes.whatsappNumber) {
+        setWhatsappNumber(cfgRes.whatsappNumber);
+      }
     } catch {
       // Transient startup network wait handled silently
     }
@@ -202,23 +213,37 @@ export default function App() {
       window.scrollTo(0, 0);
     };
 
+    const triggerEmergencyFlow = () => {
+      setPub('services');
+      setEmergencyTriggerKey((k) => k + 1);
+      window.scrollTo(0, 0);
+      showToast('Emergency 60m Dispatch selected — choose any service below or tap Request Emergency Service.');
+    };
+
     const renderPublicView = () => {
       switch (pub) {
         case 'home':
-          return <LandingPage setPub={setPub} />;
+          return <LandingPage setPub={setPub} onEmergency={triggerEmergencyFlow} />;
         case 'services':
           return (
             <div>
               <PageHero
                 title="Services"
-                sub="Home repairs, deep sanitization, and in-home clinical care — switch trade physics below."
+                sub="Home repairs, deep sanitization, beauticians, and in-home clinical care — switch trade physics below."
                 img={getThemeHeroImg(serviceTheme)}
                 theme={serviceTheme}
                 replayKey={heroReplayKey}
                 onReplay={() => setHeroReplayKey((k) => k + 1)}
+                gallery={[
+                  { src: SAHULAT_IMAGES.doctorVitals, label: 'Doctors & Vitals', role: 'PMDC Clinic' },
+                  { src: SAHULAT_IMAGES.beautyBridal, label: 'Beautician Suite', role: 'Bridal & Facial' },
+                  { src: SAHULAT_IMAGES.plumbingGeyser, label: 'Plumbing & RO', role: 'Geyser & Leak' },
+                  { src: SAHULAT_IMAGES.cleaningSofa, label: '160°C Cleaning', role: 'Sofa & Kitchen' },
+                ]}
               />
               <main className="max-w-6xl mx-auto px-4 py-10">
                 <ServicesDirectory
+                  key={emergencyTriggerKey}
                   services={services}
                   providers={providers}
                   user={null}
@@ -238,6 +263,7 @@ export default function App() {
           return (
             <CleaningStudioPage
               services={services}
+              providers={providers}
               user={null}
               token={null}
               city={city}
@@ -251,6 +277,7 @@ export default function App() {
           return (
             <PlumbingStudioPage
               services={services}
+              providers={providers}
               user={null}
               token={null}
               city={city}
@@ -264,6 +291,7 @@ export default function App() {
           return (
             <ClinicalStudioPage
               services={services}
+              providers={providers}
               user={null}
               token={null}
               city={city}
@@ -277,6 +305,7 @@ export default function App() {
           return (
             <SmartBundlePage
               services={services}
+              providers={providers}
               user={null}
               token={null}
               city={city}
@@ -287,7 +316,7 @@ export default function App() {
             />
           );
         case 'track':
-          return <TrackOrderPage onRequireAuth={askAuth} />;
+          return <TrackOrderPage onRequireAuth={askAuth} whatsappNumber={whatsappNumber} />;
         case 'providers':
           return (
             <ProvidersPage
@@ -331,16 +360,22 @@ export default function App() {
           providers={providers}
           city={city}
           setCity={setCity}
+          onEmergency={triggerEmergencyFlow}
         />
         {renderPublicView()}
         {!isAuthRoute && <Footer setPub={setPub} />}
         <SahulatConcierge
           services={services}
-          onRecommendService={() => {
-            setPub('services');
-            window.scrollTo(0, 0);
+          onRecommendService={(_svc, emergency) => {
+            if (emergency) {
+              triggerEmergencyFlow();
+            } else {
+              setPub('services');
+              window.scrollTo(0, 0);
+            }
           }}
         />
+        <FloatingWhatsApp whatsappNumber={whatsappNumber} />
         <CursorAndCurtain />
         {toast && (
           <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 bg-ink text-cream text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xl z-50">
@@ -356,6 +391,7 @@ export default function App() {
     customer: [
       ['home', 'Find Services'],
       ['bookings', 'My Bookings'],
+      ['passport', 'Service Passport'],
       ['wallet', 'Wallet'],
       ['notifs', 'Notifications'],
       ['prof', 'Profile'],
@@ -425,6 +461,12 @@ export default function App() {
         theme={portalHeroTheme}
         replayKey={heroReplayKey}
         onReplay={() => setHeroReplayKey((k) => k + 1)}
+        gallery={[
+          { src: SAHULAT_IMAGES.doctorVitals, label: 'Clinic & RN', role: 'PMDC Verified' },
+          { src: SAHULAT_IMAGES.beautyBridal, label: 'Beautician', role: 'Home Studio' },
+          { src: SAHULAT_IMAGES.plumbingGeyser, label: 'Plumbing & RO', role: '60m Dispatch' },
+          { src: SAHULAT_IMAGES.electricalSolar, label: 'Electrical & Solar', role: 'UPS & HVAC' },
+        ]}
       />
 
       <main className="max-w-7xl mx-auto px-4 py-7 pb-28 md:pb-12" key={pg}>
@@ -435,6 +477,7 @@ export default function App() {
           setPg={setPg}
           city={city}
           setCity={setCity}
+          whatsappNumber={whatsappNumber}
           services={services}
           providers={providers}
           bookings={bookings}
@@ -457,9 +500,25 @@ export default function App() {
 
       <SahulatConcierge
         services={services}
-        onRecommendService={() => {
-          if (user.role === 'customer') setPg('home');
+        onRecommendService={(_svc, emergency) => {
+          if (user.role === 'customer') {
+            setPg('home');
+            if (emergency) showToast('Tap "Request Emergency Service" at the top of Find Services.');
+          }
         }}
+        onOpenPortal={() => {
+          if (user.role === 'customer') setPg('passport');
+          else setPg('dash');
+        }}
+      />
+      <FloatingWhatsApp
+        whatsappNumber={whatsappNumber}
+        user={user}
+        activeBooking={
+          bookings.find((b) => b.status !== 'completed' && b.status !== 'cancelled') ||
+          bookings[0] ||
+          null
+        }
       />
       <CursorAndCurtain />
 

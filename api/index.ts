@@ -1,3 +1,5 @@
-import { createApp } from '../server.ts';
+import { createApp } from '../server';
+
 const app = createApp();
+
 export default app;

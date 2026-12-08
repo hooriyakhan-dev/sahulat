@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowRight,
   Bell,
   Briefcase,
   ChevronDown,
   DollarSign,
   Droplets,
+  FileCheck2,
   FolderKanban,
   HeartPulse,
   Home,
@@ -51,6 +53,7 @@ interface PubHeaderProps {
   providers: PublicProvider[];
   city: string;
   setCity: (city: string) => void;
+  onEmergency?: () => void;
 }
 
 export function PubHeader({
@@ -60,6 +63,7 @@ export function PubHeader({
   providers,
   city,
   setCity,
+  onEmergency,
 }: PubHeaderProps) {
   const [megaOpen, setMegaOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -167,11 +171,13 @@ export function PubHeader({
           scrolled ? 'glass-nav-scrolled' : 'glass-nav-cream'
         }`}
       >
-        <div className="px-3.5 sm:px-5 h-[66px] flex items-center gap-2 sm:gap-3">
-          <Logo surface="light" onClick={() => go('home')} />
+        <div className="px-3 sm:px-4 h-[64px] flex items-center justify-between gap-2 min-w-0">
+          <div className="shrink-0">
+            <Logo surface="light" onClick={() => go('home')} />
+          </div>
 
           {/* Desktop Centered Navigation */}
-          <nav className="hidden lg:flex flex-1 justify-center items-center gap-0.5 xl:gap-1">
+          <nav className="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1 min-w-0">
             {navLinks.map(([route, label]) => {
               const isActive =
                 route === 'services' ? servicesSubRoutes.includes(pub) : pub === route;
@@ -181,7 +187,7 @@ export function PubHeader({
                   type="button"
                   onMouseEnter={() => setMegaOpen(route === 'services')}
                   onClick={() => go(route)}
-                  className={`relative px-2.5 xl:px-3.5 py-2 text-[13px] font-bold tracking-tight transition inline-flex items-center gap-1 rounded-full ${
+                  className={`relative px-2 xl:px-3 py-1.5 text-[12px] xl:text-[13px] font-bold tracking-tight transition inline-flex items-center gap-1 rounded-full whitespace-nowrap shrink-0 ${
                     isActive ? 'text-wine' : 'text-ink/75 hover:text-wine'
                   }`}
                 >
@@ -206,17 +212,17 @@ export function PubHeader({
           </nav>
 
           {/* Right Action Controls */}
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="w-9 h-9 rounded-full glass-pill-light grid place-items-center text-ink hover:border-wine transition"
+              className="w-8 h-8 xl:w-9 xl:h-9 rounded-full glass-pill-light grid place-items-center text-ink hover:border-wine transition shrink-0"
               aria-label="Search Sahulat"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </button>
 
-            <div className="hidden xl:flex items-center gap-1 glass-pill-light rounded-full px-2.5 py-1.5">
+            <div className="hidden 2xl:flex items-center gap-1 glass-pill-light rounded-full px-2.5 py-1.5 shrink-0">
               <MapPin className="w-3.5 h-3.5 text-wine shrink-0" />
               <select
                 value={city}
@@ -234,17 +240,29 @@ export function PubHeader({
 
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new Event('sahulat-bot'))}
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold border border-wine/25 bg-wine/10 text-wine rounded-full px-3 py-2 hover:bg-wine hover:text-cream transition"
+              onClick={() => (onEmergency ? onEmergency() : go('services'))}
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] xl:text-xs font-bold bg-gradient-to-r from-[#2A0710] to-[#5E0B1E] text-cream border border-gold/40 rounded-full px-2.5 xl:px-3 py-1.5 shadow-md hover:brightness-110 transition whitespace-nowrap shrink-0"
+              title="Emergency 60-Min Dispatch"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">AI Help</span>
+              <span className="w-2 h-2 rounded-full bg-[#FF4D6D] emergency-beacon shrink-0" />
+              <AlertTriangle className="w-3 h-3 text-gold shrink-0" />
+              <span>60m SOS</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('sahulat-bot'))}
+              className="hidden md:grid w-8 h-8 xl:w-9 xl:h-9 place-items-center border border-wine/25 bg-wine/10 text-wine rounded-full hover:bg-wine hover:text-cream transition shrink-0"
+              title="Ask Sahulat AI"
+              aria-label="Ask Sahulat AI"
+            >
+              <Sparkles className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </button>
 
             <button
               type="button"
               onClick={() => go('login')}
-              className="hidden md:inline-flex items-center text-xs font-bold px-3.5 py-2 rounded-full glass-pill-light text-ink hover:border-wine transition"
+              className="hidden md:inline-flex items-center text-[11px] xl:text-xs font-bold px-3 py-1.5 rounded-full glass-pill-light text-ink hover:border-wine transition whitespace-nowrap shrink-0"
             >
               Log in
             </button>
@@ -252,7 +270,7 @@ export function PubHeader({
             <button
               type="button"
               onClick={() => go('register')}
-              className="hidden sm:inline-flex items-center text-xs font-bold px-4 py-2 rounded-full bg-wine text-cream shadow-md hover:bg-wined transition"
+              className="hidden sm:inline-flex items-center text-[11px] xl:text-xs font-bold px-3 xl:px-3.5 py-1.5 rounded-full bg-wine text-cream shadow-md hover:bg-wined transition whitespace-nowrap shrink-0"
             >
               Get started
             </button>
@@ -260,7 +278,7 @@ export function PubHeader({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden w-9 h-9 rounded-full glass-pill-light text-ink grid place-items-center"
+              className="lg:hidden w-9 h-9 rounded-full glass-pill-light text-ink grid place-items-center shrink-0"
               aria-label="Toggle Menu"
               aria-expanded={mobileMenuOpen}
             >
@@ -356,8 +374,8 @@ export function PubHeader({
                   className="col-span-2 relative rounded-2xl overflow-hidden h-52 text-left group border border-ink/10"
                 >
                   <img
-                    alt="Verified providers"
-                    src={SAHULAT_IMAGES.plumb}
+                    alt="Verified Sahulat divisions"
+                    src={SAHULAT_IMAGES.glassBanner}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
@@ -455,7 +473,19 @@ export function PubHeader({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-ink/10">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-ink/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (onEmergency) onEmergency();
+                      else go('services');
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gradient-to-r from-[#2A0710] to-[#5E0B1E] text-cream text-xs font-bold"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 text-gold" />
+                    <span>60m SOS</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -562,6 +592,7 @@ interface PortalNavProps {
 const PORTAL_ICON_COMPONENTS = {
   home: Home,
   bookings: Ticket,
+  passport: FileCheck2,
   wallet: Wallet,
   dash: LayoutGrid,
   jobs: Briefcase,

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
+  AlertTriangle,
   CheckCircle2,
   DollarSign,
   Download,
@@ -52,10 +53,10 @@ interface AdminConsoleProps {
 }
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
-  pending: 'Requested',
-  confirmed: 'Accepted',
-  en_route: 'On the way',
-  in_progress: 'In progress',
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  en_route: 'On the Way',
+  in_progress: 'In Progress',
   completed: 'Completed',
   cancelled: 'Cancelled',
 };
@@ -1137,7 +1138,13 @@ export function AdminConsole({
                           {filtered.map((b) => (
                             <tr key={b.id} className="border-b border-ink/10 last:border-0 hover:bg-white/40 transition-colors">
                               <td className="py-3 font-mono font-bold text-wine tabular-nums">
-                                {b.referenceCode}
+                                <div>{b.referenceCode}</div>
+                                {(b.isEmergency || b.urgency === 'emergency') && (
+                                  <span className="inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.5 rounded bg-red-700 text-white text-[9px] font-bold">
+                                    <AlertTriangle className="w-2.5 h-2.5" />
+                                    EMERGENCY
+                                  </span>
+                                )}
                               </td>
                               <td>
                                 <div className="font-semibold">{b.customerName}</div>
@@ -2178,8 +2185,14 @@ export function AdminConsole({
             >
               <div className="flex items-start justify-between gap-2 mb-4">
                 <div>
-                  <div className="font-mono text-xs font-bold text-wine">
-                    {inspectBooking.referenceCode}
+                  <div className="font-mono text-xs font-bold text-wine flex items-center gap-2">
+                    <span>{inspectBooking.referenceCode}</span>
+                    {(inspectBooking.isEmergency || inspectBooking.urgency === 'emergency') && (
+                      <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] px-2 py-0.5 rounded-full">
+                        <AlertTriangle className="w-3 h-3" />
+                        EMERGENCY 60M
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-display font-extrabold text-xl mt-0.5">
                     {inspectBooking.serviceTitle}

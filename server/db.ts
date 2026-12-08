@@ -1,19 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import { MongoClient, type Db } from 'mongodb';
+import mongoose, { type Model, Schema } from 'mongoose';
 import type {
   AuditLogEntry,
   BookingRecord,
+  DemoOtpChallenge,
   NotificationItem,
+  ReviewRecord,
   ServiceItem,
+  ServicePassportRecord,
   UserRecord,
   WalletTransaction,
-} from './types.js';
+} from './types';
 
 interface LocalStoreShape {
   users: UserRecord[];
   services: ServiceItem[];
   bookings: BookingRecord[];
+  reviews: ReviewRecord[];
+  passports: ServicePassportRecord[];
+  otpChallenges: DemoOtpChallenge[];
   auditLogs: AuditLogEntry[];
   walletTransactions: WalletTransaction[];
   notifications: NotificationItem[];
@@ -33,7 +39,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'TDS water quality test & cartridge flush',
       'Fixture seal and trap inspection',
     ],
-    imageUrl: '/src/assets/images/service_plumbing_repair_1796539765553.jpg',
+    imageUrl: '/assets/aistudio/image_3d8afc01.png',
     rating: 4.9,
     reviewCount: 248,
     active: true,
@@ -46,13 +52,13 @@ const DEFAULT_SERVICES: ServiceItem[] = [
     basePrice: 3200,
     durationMins: 60,
     summary:
-      'Licensed RN visit for post-operative wound dressing, IV/IM administration, catheter care, blood pressure profiling, and vitals log.',
+      'Licensed RN or physician visit for blood pressure profiling, post-operative wound dressing, IV/IM administration, and vitals log.',
     includedSteps: [
-      'Digital vitals & oxygen saturation check',
+      'Digital vitals & blood pressure check',
       'Sterile dressing or prescribed infusion care',
       'Written care summary for your physician',
     ],
-    imageUrl: '/src/assets/images/service_health_visit_1796539763650.jpg',
+    imageUrl: '/assets/aistudio/image_6d4e0aff.png',
     rating: 4.9,
     reviewCount: 192,
     active: true,
@@ -65,13 +71,13 @@ const DEFAULT_SERVICES: ServiceItem[] = [
     basePrice: 2400,
     durationMins: 75,
     summary:
-      'Certified engineer inspection for circuit breakers, UPS/solar hybrid load balancing, earthing audits, and split-inverter AC tune-ups.',
+      'Certified engineer inspection for circuit breakers, wall outlets, UPS/solar hybrid load balancing, and split-inverter AC tune-ups.',
     includedSteps: [
       'Thermal load & voltage stability testing',
-      'Breaker panel safety & earthing audit',
+      'Breaker panel, switch & earthing audit',
       'Filter & condenser coil performance tune-up',
     ],
-    imageUrl: '/src/assets/images/service_electrical_hvac_1796539763164.jpg',
+    imageUrl: '/assets/aistudio/image_d31ca918.png',
     rating: 4.8,
     reviewCount: 284,
     active: true,
@@ -87,10 +93,10 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Chemical-safe 160°C dry-vapor decontamination for stone countertops, range hoods, nurseries, mattresses, and overhead water tanks.',
     includedSteps: [
       '160°C dry-vapor surface sterilization',
-      'Food-safe degreasing of kitchen surfaces',
+      'Food-safe degreasing of kitchen & marble surfaces',
       'HEPA allergen extraction on upholstery',
     ],
-    imageUrl: '/src/assets/images/service_deep_sanitization_1796539764001.jpg',
+    imageUrl: '/assets/aistudio/image_9fe281c5.png',
     rating: 4.9,
     reviewCount: 176,
     active: true,
@@ -103,17 +109,36 @@ const DEFAULT_SERVICES: ServiceItem[] = [
     basePrice: 2300,
     durationMins: 70,
     summary:
-      'Biometric smart door lock installation, architectural hinge realignment, drawer runner replacement, and custom hardwood repair.',
+      'Biometric smart door lock installation, architectural hinge realignment, wood sanding & refinishing, and custom cabinetry repair.',
     includedSteps: [
-      'Precision mortise alignment & lock calibration',
+      'Precision mortise alignment & wood joinery',
       'Soft-close cabinet hardware adjustment',
       'Dust-contained finish cleanup',
     ],
-    imageUrl: '/src/assets/images/service_carpentry_craft_1796540221859.jpg',
+    imageUrl: '/assets/aistudio/image_f5a58bbf.png',
     rating: 4.8,
     reviewCount: 134,
     active: true,
     featured: false,
+  },
+  {
+    id: 'svc_wall_painting',
+    title: 'Interior Wall Painting & Accent Finishing',
+    category: 'Home Care',
+    basePrice: 3500,
+    durationMins: 180,
+    summary:
+      'Low-VOC matte & silk emulsion painting, damp-wall primer sealing, accent walls, and dust-free furniture masking.',
+    includedSteps: [
+      'Surface sanding & damp-seal primer prep',
+      'Even dual-coat roller & trim precision finish',
+      'Floor drop-cloth & site cleanup',
+    ],
+    imageUrl: '/assets/aistudio/image_8aa18152.png',
+    rating: 4.9,
+    reviewCount: 118,
+    active: true,
+    featured: true,
   },
   {
     id: 'svc_appliance_tech',
@@ -128,7 +153,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Drum bearing, inlet valve & drain filter service',
       '30-day workmanship warranty slip',
     ],
-    imageUrl: '/src/assets/images/service_appliance_tech_1796540222303.jpg',
+    imageUrl: '/assets/aistudio/image_6b3df58c.png',
     rating: 4.8,
     reviewCount: 165,
     active: true,
@@ -147,9 +172,28 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Guided manual therapy & resistance routine',
       '7-day home recovery exercise sheet',
     ],
-    imageUrl: '/src/assets/images/service_elder_physio_1796540222324.jpg',
+    imageUrl: '/assets/aistudio/image_2be8345f.png',
     rating: 4.9,
     reviewCount: 129,
+    active: true,
+    featured: false,
+  },
+  {
+    id: 'svc_salon_aesthetic',
+    title: 'At-Home Clinical Facial & Aesthetic Care',
+    category: 'Clinical Health',
+    basePrice: 3900,
+    durationMins: 75,
+    summary:
+      'Dermatologist-aligned hydration facial, sterile glow ritual, and soothing home spa visit by female certified aestheticians.',
+    includedSteps: [
+      'Sterile single-use applicator & serum prep',
+      'Gentle barrier cleanse & soothing mask',
+      'Post-care SPF & hydration guide',
+    ],
+    imageUrl: '/assets/aistudio/image_8bc86937.png',
+    rating: 4.9,
+    reviewCount: 147,
     active: true,
     featured: false,
   },
@@ -166,7 +210,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Temperature-controlled sample transit',
       'Same-evening digital report dispatch',
     ],
-    imageUrl: '/src/assets/images/service_health_visit_1796539763650.jpg',
+    imageUrl: '/assets/aistudio/image_6d4e0aff.png',
     rating: 4.9,
     reviewCount: 342,
     active: true,
@@ -185,7 +229,7 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Timed prescription & glucose checks',
       'Family handoff summary at shift end',
     ],
-    imageUrl: '/src/assets/images/service_elder_physio_1796540222324.jpg',
+    imageUrl: '/assets/aistudio/image_2be8345f.png',
     rating: 4.9,
     reviewCount: 112,
     active: true,
@@ -204,13 +248,419 @@ const DEFAULT_SERVICES: ServiceItem[] = [
       'Odorless botanical & gel micro-dosing',
       '90-day complimentary follow-up check',
     ],
-    imageUrl: '/src/assets/images/service_deep_sanitization_1796539764001.jpg',
+    imageUrl: '/assets/aistudio/image_9fe281c5.png',
     rating: 4.8,
     reviewCount: 154,
     active: true,
     featured: false,
   },
+  {
+    id: 'svc_geyser_ro_tune',
+    title: 'Gas & Instant Geyser + RO Filter Overhaul',
+    category: 'Home Care',
+    basePrice: 1950,
+    durationMins: 55,
+    summary:
+      'Full thermostat descaling, pilot ignition tuning, and 5-stage RO sediment & carbon cartridge swap for clean hot and drinking water.',
+    includedSteps: [
+      'Burner & safety thermocouple calibration',
+      'RO TDS mineral balance & membrane check',
+      'Pressure relief valve leak test',
+    ],
+    imageUrl: '/assets/aistudio/image_3d8afc01.png',
+    rating: 4.9,
+    reviewCount: 138,
+    active: true,
+    featured: false,
+  },
+  {
+    id: 'svc_solar_ups_hybrid',
+    title: 'Solar Hybrid Inverter, UPS & Earthing Care',
+    category: 'Home Care',
+    basePrice: 2800,
+    durationMins: 80,
+    summary:
+      'Clean wiring audit, solar panel string testing, lithium/tubular UPS battery gravity check, and surge arrester balancing.',
+    includedSteps: [
+      'MPPT & inverter efficiency load check',
+      'DC/AC breaker torque & earthing ohms test',
+      'Battery terminal anti-corrosion coat',
+    ],
+    imageUrl: '/assets/aistudio/image_d31ca918.png',
+    rating: 4.9,
+    reviewCount: 121,
+    active: true,
+    featured: false,
+  },
+  {
+    id: 'svc_doctor_home_visit',
+    title: 'PMDC Doctor Home Consultation & Vitals',
+    category: 'Clinical Health',
+    basePrice: 3500,
+    durationMins: 45,
+    summary:
+      'Senior family physician home visit for respiratory checks, fever/infection management, ECG screening, and digital prescription.',
+    includedSteps: [
+      'Full cardiopulmonary & vitals assessment',
+      'Digital prescription & medication plan',
+      '48-hour follow-up guidance',
+    ],
+    imageUrl: '/assets/aistudio/image_6d4e0aff.png',
+    rating: 5.0,
+    reviewCount: 214,
+    active: true,
+    featured: true,
+  },
+  {
+    id: 'svc_bridal_salon_studio',
+    title: 'At-Home Bridal, Party Makeup & Hair Studio',
+    category: 'Clinical Health',
+    basePrice: 4800,
+    durationMins: 110,
+    summary:
+      'Senior female beautician and makeup artist bringing sanitized brush kits, keratin blowouts, and occasion glow styling to your home.',
+    includedSteps: [
+      'Skin barrier prep & sterile brush kit',
+      'Customized HD makeup or keratin styling',
+      'Setting mist & home touch-up notes',
+    ],
+    imageUrl: '/assets/aistudio/image_8bc86937.png',
+    rating: 4.9,
+    reviewCount: 168,
+    active: true,
+    featured: true,
+  },
+  {
+    id: 'svc_sofa_carpet_steam',
+    title: 'Sofa, Carpet & Overhead Tank Deep Steam',
+    category: 'Sanitization',
+    basePrice: 3200,
+    durationMins: 105,
+    summary:
+      'Dual-action injection-extraction upholstery shampooing paired with safe water-tank bio-scrubbing and UV rinse.',
+    includedSteps: [
+      '160°C stain & allergen fiber extraction',
+      'Food-grade sanitizer rinse',
+      'Rapid air-dry fabric protection',
+    ],
+    imageUrl: '/assets/aistudio/image_9fe281c5.png',
+    rating: 4.9,
+    reviewCount: 141,
+    active: true,
+    featured: false,
+  },
 ];
+
+const DEFAULT_ROSTER_PROVIDERS: Array<{
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  specialty: string;
+  city: string;
+}> = [
+  {
+    id: 'pro_roster_gp',
+    name: 'Dr. Ayesha Siddiqui',
+    email: 'dr.ayesha.roster@sahulat.local',
+    phone: '+92-300-1100101',
+    specialty: 'PMDC Doctor & GP Consult',
+    city: 'Karachi',
+  },
+  {
+    id: 'pro_roster_rn',
+    name: 'Nurse Fatima Noor',
+    email: 'rn.fatima.roster@sahulat.local',
+    phone: '+92-300-1100102',
+    specialty: 'Clinical Nursing & Vitals (RN)',
+    city: 'Lahore',
+  },
+  {
+    id: 'pro_roster_lab',
+    name: 'Zara Khalid',
+    email: 'lab.zara.roster@sahulat.local',
+    phone: '+92-300-1100103',
+    specialty: 'Lab Phlebotomy & Diagnostics',
+    city: 'Islamabad',
+  },
+  {
+    id: 'pro_roster_physio',
+    name: 'Dr. Hamza Tariq (DPT)',
+    email: 'physio.hamza.roster@sahulat.local',
+    phone: '+92-300-1100104',
+    specialty: 'Physiotherapy & Elder Care',
+    city: 'Karachi',
+  },
+  {
+    id: 'pro_roster_facial',
+    name: 'Hina Mansoor',
+    email: 'beauty.hina.roster@sahulat.local',
+    phone: '+92-300-1100105',
+    specialty: 'Beautician & Clinical Facial',
+    city: 'Lahore',
+  },
+  {
+    id: 'pro_roster_bridal',
+    name: 'Sana Javed',
+    email: 'bridal.sana.roster@sahulat.local',
+    phone: '+92-300-1100106',
+    specialty: 'Bridal Makeup & Hair Aesthetician',
+    city: 'Karachi',
+  },
+  {
+    id: 'pro_roster_plumb',
+    name: 'Ustad Usman Ali',
+    email: 'plumb.usman.roster@sahulat.local',
+    phone: '+92-300-1100107',
+    specialty: 'Master Plumber & Leak Tech',
+    city: 'Karachi',
+  },
+  {
+    id: 'pro_roster_geyser',
+    name: 'Tariq Mahmood',
+    email: 'geyser.tariq.roster@sahulat.local',
+    phone: '+92-300-1100108',
+    specialty: 'Geyser & RO Filtration Specialist',
+    city: 'Islamabad',
+  },
+  {
+    id: 'pro_roster_elec',
+    name: 'Bilal Ahmed',
+    email: 'elec.bilal.roster@sahulat.local',
+    phone: '+92-300-1100109',
+    specialty: 'Master Electrician & HVAC',
+    city: 'Lahore',
+  },
+  {
+    id: 'pro_roster_solar',
+    name: 'Komal Raza',
+    email: 'solar.komal.roster@sahulat.local',
+    phone: '+92-300-1100110',
+    specialty: 'Solar Hybrid & UPS Engineer',
+    city: 'Islamabad',
+  },
+  {
+    id: 'pro_roster_clean',
+    name: 'Nasir Hussain',
+    email: 'clean.nasir.roster@sahulat.local',
+    phone: '+92-300-1100111',
+    specialty: '160°C Steam & Sofa Sanitization',
+    city: 'Karachi',
+  },
+  {
+    id: 'pro_roster_carp',
+    name: 'Waqas Saleem',
+    email: 'carp.waqas.roster@sahulat.local',
+    phone: '+92-300-1100112',
+    specialty: 'Carpentry, Smart Locks & Paint',
+    city: 'Lahore',
+  },
+];
+
+// ---- Mongoose Schemas (Compatible with existing collections & documents) ----
+const UserSchema = new Schema<UserRecord>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    name: { type: String, required: true },
+    email: { type: String, required: true, unique: true, index: true },
+    phone: { type: String, default: '' },
+    role: { type: String, enum: ['customer', 'provider', 'admin'], required: true, index: true },
+    approvalStatus: { type: String, enum: ['approved', 'pending', 'suspended'], default: 'approved' },
+    specialty: String,
+    city: String,
+    address: String,
+    emergencyContact: String,
+    savedAddresses: { type: [Schema.Types.Mixed], default: [] },
+    cnic: String,
+    walletBalance: { type: Number, default: 0 },
+    available: { type: Boolean, default: true },
+    docsSubmitted: Boolean,
+    passwordHash: { type: String, required: true },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'users', strict: false, versionKey: false }
+);
+
+const ServiceSchema = new Schema<ServiceItem>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    title: { type: String, required: true },
+    category: { type: String, enum: ['Home Care', 'Clinical Health', 'Sanitization'], required: true },
+    basePrice: { type: Number, required: true },
+    durationMins: { type: Number, required: true },
+    summary: { type: String, required: true },
+    includedSteps: { type: [String], default: [] },
+    imageUrl: String,
+    rating: { type: Number, default: 5 },
+    reviewCount: { type: Number, default: 0 },
+    active: { type: Boolean, default: true },
+    featured: { type: Boolean, default: false },
+  },
+  { collection: 'services', strict: false, versionKey: false }
+);
+
+const BookingSchema = new Schema<BookingRecord>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    referenceCode: { type: String, required: true, index: true },
+    serviceId: { type: String, required: true, index: true },
+    serviceTitle: { type: String, required: true },
+    serviceCategory: { type: String, required: true },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    providerId: { type: String, index: true },
+    providerName: String,
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'en_route', 'in_progress', 'completed', 'cancelled'],
+      default: 'pending',
+      index: true,
+    },
+    urgency: { type: String, enum: ['standard', 'priority', 'emergency'], default: 'standard' },
+    isEmergency: { type: Boolean, default: false },
+    scopeUnits: { type: Number, default: 1 },
+    addons: { type: [String], default: [] },
+    payMethod: { type: String, enum: ['wallet', 'jazzcash', 'easypaisa', 'cash'], required: true },
+    scheduledDate: { type: String, required: true },
+    scheduledSlot: { type: String, required: true },
+    address: { type: String, required: true },
+    city: { type: String, required: true },
+    notes: { type: String, default: '' },
+    totalPrice: { type: Number, required: true },
+    voucherCode: String,
+    discountAmount: Number,
+    verificationPin: { type: String, required: true },
+    completionNotes: String,
+    checklistCompleted: { type: [String], default: [] },
+    beforePhotoUrl: String,
+    afterPhotoUrl: String,
+    rescheduledAt: String,
+    rescheduleCount: { type: Number, default: 0 },
+    rescheduleReason: String,
+    rating: Number,
+    reviewComment: String,
+    createdAt: { type: String, required: true },
+    updatedAt: { type: String, required: true },
+  },
+  { collection: 'bookings', strict: false, versionKey: false }
+);
+
+const ReviewSchema = new Schema<ReviewRecord>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    bookingId: { type: String, required: true, unique: true, index: true },
+    serviceId: { type: String, required: true, index: true },
+    serviceTitle: { type: String, required: true },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    providerId: String,
+    providerName: String,
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, default: '' },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'reviews', strict: false, versionKey: false }
+);
+
+const ServicePassportSchema = new Schema<ServicePassportRecord>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    bookingId: { type: String, required: true, unique: true, index: true },
+    referenceCode: { type: String, required: true },
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    providerId: String,
+    providerName: String,
+    serviceId: { type: String, required: true },
+    serviceTitle: { type: String, required: true },
+    serviceCategory: { type: String, required: true },
+    bookingDate: { type: String, required: true },
+    completedAt: { type: String, required: true },
+    finalPrice: { type: Number, required: true },
+    workSummary: { type: String, required: true },
+    checklistCompleted: { type: [String], default: [] },
+    beforePhotoUrl: String,
+    afterPhotoUrl: String,
+    isEmergency: { type: Boolean, default: false },
+    maintenanceReminder: { type: Schema.Types.Mixed, default: null },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'service_passports', strict: false, versionKey: false }
+);
+
+const OtpChallengeSchema = new Schema<DemoOtpChallenge>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    email: { type: String, required: true, index: true },
+    purpose: { type: String, enum: ['login', 'register'], required: true },
+    codeHash: { type: String, required: true },
+    expiresAt: { type: String, required: true },
+    verified: { type: Boolean, default: false },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'otp_challenges', strict: false, versionKey: false }
+);
+
+const WalletTransactionSchema = new Schema<WalletTransaction>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    userId: { type: String, required: true, index: true },
+    title: { type: String, required: true },
+    amount: { type: Number, required: true },
+    method: { type: String, required: true },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'wallet_transactions', strict: false, versionKey: false }
+);
+
+const NotificationSchema = new Schema<NotificationItem>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    targetRole: { type: String, enum: ['customer', 'provider', 'admin'], required: true, index: true },
+    targetUserId: { type: String, index: true },
+    message: { type: String, required: true },
+    read: { type: Boolean, default: false },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'notifications', strict: false, versionKey: false }
+);
+
+const AuditLogSchema = new Schema<AuditLogEntry>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    actorId: { type: String, required: true },
+    actorName: { type: String, required: true },
+    actorRole: { type: String, enum: ['customer', 'provider', 'admin'], required: true },
+    action: { type: String, required: true },
+    targetType: { type: String, required: true },
+    targetId: { type: String, required: true },
+    details: { type: String, required: true },
+    createdAt: { type: String, required: true },
+  },
+  { collection: 'audit_logs', strict: false, versionKey: false }
+);
+
+function getModel<T>(name: string, schema: Schema<T>): Model<T> {
+  return (mongoose.models[name] as Model<T>) || mongoose.model<T>(name, schema);
+}
+
+const UserModel = getModel<UserRecord>('SahulatUser', UserSchema);
+const ServiceModel = getModel<ServiceItem>('SahulatService', ServiceSchema);
+const BookingModel = getModel<BookingRecord>('SahulatBooking', BookingSchema);
+const ReviewModel = getModel<ReviewRecord>('SahulatReview', ReviewSchema);
+const ServicePassportModel = getModel<ServicePassportRecord>('SahulatServicePassport', ServicePassportSchema);
+const OtpChallengeModel = getModel<DemoOtpChallenge>('SahulatOtpChallenge', OtpChallengeSchema);
+const WalletTxModel = getModel<WalletTransaction>('SahulatWalletTx', WalletTransactionSchema);
+const NotificationModel = getModel<NotificationItem>('SahulatNotification', NotificationSchema);
+const AuditLogModel = getModel<AuditLogEntry>('SahulatAuditLog', AuditLogSchema);
+
+function stripMongoDoc<T>(doc: unknown): T {
+  if (!doc || typeof doc !== 'object') return doc as T;
+  const copy = { ...(doc as Record<string, unknown>) };
+  delete copy._id;
+  delete copy.__v;
+  return copy as T;
+}
 
 function resolveLocalDbPath(): string {
   if (process.env.VERCEL === '1') {
@@ -222,18 +672,30 @@ function resolveLocalDbPath(): string {
 function normalizeUser(user: UserRecord): UserRecord {
   return {
     ...user,
-    walletBalance: typeof user.walletBalance === 'number' && Number.isFinite(user.walletBalance) ? user.walletBalance : 0,
+    walletBalance:
+      typeof user.walletBalance === 'number' && Number.isFinite(user.walletBalance)
+        ? user.walletBalance
+        : 0,
     available: user.available !== undefined ? user.available : true,
   };
 }
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __sahulatMongoosePromise: Promise<typeof mongoose> | undefined;
+}
+
 class SahulatRepository {
-  private mongoDb: Db | null = null;
+  private useMongoose = false;
   private storageMode: 'mongodb' | 'local-store' = 'local-store';
+  private connectionError: string | null = null;
   private localData: LocalStoreShape = {
     users: [],
     services: [...DEFAULT_SERVICES],
     bookings: [],
+    reviews: [],
+    passports: [],
+    otpChallenges: [],
     auditLogs: [],
     walletTransactions: [],
     notifications: [],
@@ -242,9 +704,13 @@ class SahulatRepository {
   private initPromise: Promise<void> | null = null;
 
   async init(): Promise<void> {
-    if (this.initialized) return;
+    if (this.initialized && (!this.useMongoose || mongoose.connection.readyState === 1)) {
+      return;
+    }
     if (this.initPromise) return this.initPromise;
-    this.initPromise = this._doInit();
+    this.initPromise = this._doInit().finally(() => {
+      this.initPromise = null;
+    });
     return this.initPromise;
   }
 
@@ -252,23 +718,37 @@ class SahulatRepository {
     const mongoUri = process.env.MONGO_URI?.trim();
     if (mongoUri && (mongoUri.startsWith('mongodb://') || mongoUri.startsWith('mongodb+srv://'))) {
       try {
-        const client = new MongoClient(mongoUri, {
-          serverSelectionTimeoutMS: 4000,
-          connectTimeoutMS: 4000,
-        });
-        await client.connect();
-        const db = client.db();
-        await db.command({ ping: 1 });
-        this.mongoDb = db;
+        if (mongoose.connection.readyState !== 1) {
+          if (!globalThis.__sahulatMongoosePromise) {
+            globalThis.__sahulatMongoosePromise = mongoose.connect(mongoUri, {
+              serverSelectionTimeoutMS: 5000,
+              connectTimeoutMS: 5000,
+            });
+          }
+          await globalThis.__sahulatMongoosePromise;
+        }
+        if (mongoose.connection.db) {
+          await mongoose.connection.db.command({ ping: 1 });
+        }
+        this.useMongoose = true;
         this.storageMode = 'mongodb';
+        this.connectionError = null;
         await this.ensureMongoSeed();
         this.initialized = true;
         return;
       } catch (err) {
-        console.warn('MongoDB Atlas unavailable in current environment; using local persistent store.', (err as Error).message);
+        globalThis.__sahulatMongoosePromise = undefined;
+        const rawMsg = (err as Error).message || 'Unable to connect';
+        const isAuthFailure = /bad auth|authentication failed/i.test(rawMsg);
+        this.connectionError = isAuthFailure
+          ? 'MongoDB Atlas authentication failed. Verify the Database Access username/password in MONGO_URI (URL-encode special characters like @ or #) and allow 0.0.0.0/0 in Atlas Network Access.'
+          : rawMsg;
+        console.info(`[Sahulat DB] Using local store fallback (${isAuthFailure ? 'awaiting valid Atlas credentials' : 'Atlas offline'}).`);
       }
     }
 
+    this.useMongoose = false;
+    this.storageMode = 'local-store';
     this.loadLocalStore();
     this.initialized = true;
   }
@@ -277,15 +757,45 @@ class SahulatRepository {
     return this.storageMode;
   }
 
+  getConnectionError(): string | null {
+    return this.connectionError;
+  }
+
+  private buildSeedProviderRecord(item: (typeof DEFAULT_ROSTER_PROVIDERS)[number]): UserRecord {
+    return normalizeUser({
+      id: item.id,
+      name: item.name,
+      email: item.email,
+      phone: item.phone,
+      role: 'provider',
+      approvalStatus: 'approved',
+      specialty: item.specialty,
+      city: item.city,
+      walletBalance: 0,
+      available: true,
+      docsSubmitted: true,
+      cnic: '42101-9988776-1',
+      passwordHash: '!roster_profile_locked!',
+      createdAt: '2026-01-15T09:00:00.000Z',
+    });
+  }
+
   private async ensureMongoSeed(): Promise<void> {
-    if (!this.mongoDb) return;
-    const servicesCol = this.mongoDb.collection<ServiceItem>('services');
     for (const def of DEFAULT_SERVICES) {
-      const exists = await servicesCol.findOne({ id: def.id });
+      const exists = await ServiceModel.findOne({ id: def.id }).lean();
       if (!exists) {
-        await servicesCol.insertOne({ ...def });
-      } else if (def.imageUrl && !exists.imageUrl) {
-        await servicesCol.updateOne({ id: def.id }, { $set: { imageUrl: def.imageUrl } });
+        await ServiceModel.create({ ...def });
+      } else if (
+        def.imageUrl &&
+        (!exists.imageUrl || exists.imageUrl.startsWith('/src/assets/images/'))
+      ) {
+        await ServiceModel.updateOne({ id: def.id }, { $set: { imageUrl: def.imageUrl } });
+      }
+    }
+    for (const pro of DEFAULT_ROSTER_PROVIDERS) {
+      const exists = await UserModel.findOne({ id: pro.id }).lean();
+      if (!exists) {
+        await UserModel.create(this.buildSeedProviderRecord(pro));
       }
     }
   }
@@ -293,36 +803,57 @@ class SahulatRepository {
   private loadLocalStore(): void {
     const filePath = resolveLocalDbPath();
     try {
+      let existingUsers: UserRecord[] = [];
+      let existingServices: ServiceItem[] = [];
+      let parsed: Partial<LocalStoreShape> = {};
+
       if (fs.existsSync(filePath)) {
         const raw = fs.readFileSync(filePath, 'utf8');
-        const parsed = JSON.parse(raw) as Partial<LocalStoreShape>;
-        const existingServices = Array.isArray(parsed.services) ? parsed.services : [];
-        const byId = new Map(existingServices.map((s) => [s.id, s]));
-        for (const def of DEFAULT_SERVICES) {
-          const prev = byId.get(def.id);
-          if (!prev) {
-            existingServices.push({ ...def });
-          } else if (def.imageUrl && !prev.imageUrl) {
-            prev.imageUrl = def.imageUrl;
-          }
-        }
-        this.localData = {
-          users: Array.isArray(parsed.users) ? parsed.users.map(normalizeUser) : [],
-          services: existingServices.length > 0 ? existingServices : [...DEFAULT_SERVICES],
-          bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
-          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-          walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : [],
-          notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-        };
-        this.saveLocalStore();
-      } else {
-        this.saveLocalStore();
+        parsed = JSON.parse(raw) as Partial<LocalStoreShape>;
+        existingUsers = Array.isArray(parsed.users) ? parsed.users.map(normalizeUser) : [];
+        existingServices = Array.isArray(parsed.services) ? parsed.services : [];
       }
+
+      const svcById = new Map(existingServices.map((s) => [s.id, s]));
+      for (const def of DEFAULT_SERVICES) {
+        const prev = svcById.get(def.id);
+        if (!prev) {
+          existingServices.push({ ...def });
+        } else if (
+          def.imageUrl &&
+          (!prev.imageUrl || prev.imageUrl.startsWith('/src/assets/images/'))
+        ) {
+          prev.imageUrl = def.imageUrl;
+        }
+      }
+
+      const usrById = new Set(existingUsers.map((u) => u.id));
+      for (const pro of DEFAULT_ROSTER_PROVIDERS) {
+        if (!usrById.has(pro.id)) {
+          existingUsers.push(this.buildSeedProviderRecord(pro));
+        }
+      }
+
+      this.localData = {
+        users: existingUsers,
+        services: existingServices.length > 0 ? existingServices : [...DEFAULT_SERVICES],
+        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+        reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+        passports: Array.isArray(parsed.passports) ? parsed.passports : [],
+        otpChallenges: Array.isArray(parsed.otpChallenges) ? parsed.otpChallenges : [],
+        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+        walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : [],
+        notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      };
+      this.saveLocalStore();
     } catch {
       this.localData = {
-        users: [],
+        users: DEFAULT_ROSTER_PROVIDERS.map((p) => this.buildSeedProviderRecord(p)),
         services: [...DEFAULT_SERVICES],
         bookings: [],
+        reviews: [],
+        passports: [],
+        otpChallenges: [],
         auditLogs: [],
         walletTransactions: [],
         notifications: [],
@@ -349,17 +880,17 @@ class SahulatRepository {
   // ---- Users ----
   async countAdmins(): Promise<number> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb.collection<UserRecord>('users').countDocuments({ role: 'admin' });
+    if (this.useMongoose) {
+      return UserModel.countDocuments({ role: 'admin' });
     }
     return this.localData.users.filter((u) => u.role === 'admin').length;
   }
 
   async findUserByEmail(email: string): Promise<UserRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      const doc = await this.mongoDb.collection<UserRecord>('users').findOne({ email });
-      return doc ? normalizeUser(doc) : null;
+    if (this.useMongoose) {
+      const doc = await UserModel.findOne({ email }).lean();
+      return doc ? normalizeUser(stripMongoDoc<UserRecord>(doc)) : null;
     }
     const found = this.localData.users.find((u) => u.email === email);
     return found ? normalizeUser(found) : null;
@@ -367,9 +898,9 @@ class SahulatRepository {
 
   async findUserById(id: string): Promise<UserRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      const doc = await this.mongoDb.collection<UserRecord>('users').findOne({ id });
-      return doc ? normalizeUser(doc) : null;
+    if (this.useMongoose) {
+      const doc = await UserModel.findOne({ id }).lean();
+      return doc ? normalizeUser(stripMongoDoc<UserRecord>(doc)) : null;
     }
     const found = this.localData.users.find((u) => u.id === id);
     return found ? normalizeUser(found) : null;
@@ -377,9 +908,9 @@ class SahulatRepository {
 
   async findFirstAdmin(): Promise<UserRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      const doc = await this.mongoDb.collection<UserRecord>('users').findOne({ role: 'admin' });
-      return doc ? normalizeUser(doc) : null;
+    if (this.useMongoose) {
+      const doc = await UserModel.findOne({ role: 'admin' }).lean();
+      return doc ? normalizeUser(stripMongoDoc<UserRecord>(doc)) : null;
     }
     const found = this.localData.users.find((u) => u.role === 'admin');
     return found ? normalizeUser(found) : null;
@@ -388,8 +919,8 @@ class SahulatRepository {
   async createUser(user: UserRecord): Promise<UserRecord> {
     await this.init();
     const normalized = normalizeUser(user);
-    if (this.mongoDb) {
-      await this.mongoDb.collection<UserRecord>('users').insertOne({ ...normalized });
+    if (this.useMongoose) {
+      await UserModel.create({ ...normalized });
       return normalized;
     }
     this.localData.users.push(normalized);
@@ -399,8 +930,8 @@ class SahulatRepository {
 
   async updateUser(id: string, patch: Partial<UserRecord>): Promise<UserRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<UserRecord>('users').updateOne({ id }, { $set: patch });
+    if (this.useMongoose) {
+      await UserModel.updateOne({ id }, { $set: patch });
       return this.findUserById(id);
     }
     const idx = this.localData.users.findIndex((u) => u.id === id);
@@ -412,17 +943,17 @@ class SahulatRepository {
 
   async adjustWalletBalance(userId: string, delta: number): Promise<UserRecord | null> {
     await this.init();
-    if (this.mongoDb) {
+    if (this.useMongoose) {
       const filter =
         delta < 0
           ? { id: userId, walletBalance: { $gte: Math.abs(delta) } }
           : { id: userId };
-      const res = await this.mongoDb.collection<UserRecord>('users').findOneAndUpdate(
+      const res = await UserModel.findOneAndUpdate(
         filter,
         { $inc: { walletBalance: delta } },
         { returnDocument: 'after' }
-      );
-      return res ? normalizeUser(res) : null;
+      ).lean();
+      return res ? normalizeUser(stripMongoDoc<UserRecord>(res)) : null;
     }
     const idx = this.localData.users.findIndex((u) => u.id === userId);
     if (idx === -1) return null;
@@ -440,13 +971,9 @@ class SahulatRepository {
 
   async listProviders(): Promise<UserRecord[]> {
     await this.init();
-    if (this.mongoDb) {
-      const rows = await this.mongoDb
-        .collection<UserRecord>('users')
-        .find({ role: 'provider' })
-        .sort({ createdAt: -1 })
-        .toArray();
-      return rows.map(normalizeUser);
+    if (this.useMongoose) {
+      const rows = await UserModel.find({ role: 'provider' }).sort({ createdAt: -1 }).lean();
+      return rows.map((r) => normalizeUser(stripMongoDoc<UserRecord>(r)));
     }
     return this.localData.users
       .filter((u) => u.role === 'provider')
@@ -456,13 +983,9 @@ class SahulatRepository {
 
   async listCustomers(): Promise<UserRecord[]> {
     await this.init();
-    if (this.mongoDb) {
-      const rows = await this.mongoDb
-        .collection<UserRecord>('users')
-        .find({ role: 'customer' })
-        .sort({ createdAt: -1 })
-        .toArray();
-      return rows.map(normalizeUser);
+    if (this.useMongoose) {
+      const rows = await UserModel.find({ role: 'customer' }).sort({ createdAt: -1 }).lean();
+      return rows.map((r) => normalizeUser(stripMongoDoc<UserRecord>(r)));
     }
     return this.localData.users
       .filter((u) => u.role === 'customer')
@@ -470,16 +993,48 @@ class SahulatRepository {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  // ---- Demo OTP Challenges ----
+  async createOtpChallenge(challenge: DemoOtpChallenge): Promise<void> {
+    await this.init();
+    if (this.useMongoose) {
+      await OtpChallengeModel.create({ ...challenge });
+      return;
+    }
+    this.localData.otpChallenges.unshift(challenge);
+    if (this.localData.otpChallenges.length > 200) {
+      this.localData.otpChallenges = this.localData.otpChallenges.slice(0, 200);
+    }
+    this.saveLocalStore();
+  }
+
+  async findOtpChallenge(id: string): Promise<DemoOtpChallenge | null> {
+    await this.init();
+    if (this.useMongoose) {
+      const doc = await OtpChallengeModel.findOne({ id }).lean();
+      return doc ? stripMongoDoc<DemoOtpChallenge>(doc) : null;
+    }
+    return this.localData.otpChallenges.find((c) => c.id === id) ?? null;
+  }
+
+  async markOtpVerified(id: string): Promise<void> {
+    await this.init();
+    if (this.useMongoose) {
+      await OtpChallengeModel.updateOne({ id }, { $set: { verified: true } });
+      return;
+    }
+    const idx = this.localData.otpChallenges.findIndex((c) => c.id === id);
+    if (idx !== -1) {
+      this.localData.otpChallenges[idx] = { ...this.localData.otpChallenges[idx], verified: true };
+      this.saveLocalStore();
+    }
+  }
+
   // ---- Wallet Transactions ----
   async listWalletTransactions(userId: string): Promise<WalletTransaction[]> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb
-        .collection<WalletTransaction>('wallet_transactions')
-        .find({ userId })
-        .sort({ createdAt: -1 })
-        .limit(80)
-        .toArray();
+    if (this.useMongoose) {
+      const rows = await WalletTxModel.find({ userId }).sort({ createdAt: -1 }).limit(80).lean();
+      return rows.map((r) => stripMongoDoc<WalletTransaction>(r));
     }
     return this.localData.walletTransactions
       .filter((t) => t.userId === userId)
@@ -489,13 +1044,9 @@ class SahulatRepository {
 
   async listAllWalletTransactions(limit = 80): Promise<WalletTransaction[]> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb
-        .collection<WalletTransaction>('wallet_transactions')
-        .find({})
-        .sort({ createdAt: -1 })
-        .limit(limit)
-        .toArray();
+    if (this.useMongoose) {
+      const rows = await WalletTxModel.find({}).sort({ createdAt: -1 }).limit(limit).lean();
+      return rows.map((r) => stripMongoDoc<WalletTransaction>(r));
     }
     return [...this.localData.walletTransactions]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -504,8 +1055,8 @@ class SahulatRepository {
 
   async addWalletTransaction(tx: WalletTransaction): Promise<WalletTransaction> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<WalletTransaction>('wallet_transactions').insertOne({ ...tx });
+    if (this.useMongoose) {
+      await WalletTxModel.create({ ...tx });
       return tx;
     }
     this.localData.walletTransactions.unshift(tx);
@@ -516,16 +1067,15 @@ class SahulatRepository {
   // ---- Notifications ----
   async listNotifications(role: UserRecord['role'], userId: string): Promise<NotificationItem[]> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb
-        .collection<NotificationItem>('notifications')
-        .find({
-          targetRole: role,
-          $or: [{ targetUserId: userId }, { targetUserId: { $exists: false } }, { targetUserId: '' }],
-        })
+    if (this.useMongoose) {
+      const rows = await NotificationModel.find({
+        targetRole: role,
+        $or: [{ targetUserId: userId }, { targetUserId: { $exists: false } }, { targetUserId: '' }],
+      })
         .sort({ createdAt: -1 })
         .limit(50)
-        .toArray();
+        .lean();
+      return rows.map((r) => stripMongoDoc<NotificationItem>(r));
     }
     return this.localData.notifications
       .filter((n) => n.targetRole === role && (!n.targetUserId || n.targetUserId === userId))
@@ -535,8 +1085,8 @@ class SahulatRepository {
 
   async addNotification(item: NotificationItem): Promise<void> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<NotificationItem>('notifications').insertOne({ ...item });
+    if (this.useMongoose) {
+      await NotificationModel.create({ ...item });
       return;
     }
     this.localData.notifications.unshift(item);
@@ -548,8 +1098,8 @@ class SahulatRepository {
 
   async markNotificationsRead(role: UserRecord['role'], userId: string): Promise<void> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<NotificationItem>('notifications').updateMany(
+    if (this.useMongoose) {
+      await NotificationModel.updateMany(
         {
           targetRole: role,
           $or: [{ targetUserId: userId }, { targetUserId: { $exists: false } }, { targetUserId: '' }],
@@ -569,9 +1119,10 @@ class SahulatRepository {
   // ---- Services ----
   async listServices(includeInactive = false): Promise<ServiceItem[]> {
     await this.init();
-    if (this.mongoDb) {
+    if (this.useMongoose) {
       const filter = includeInactive ? {} : { active: true };
-      return this.mongoDb.collection<ServiceItem>('services').find(filter).toArray();
+      const rows = await ServiceModel.find(filter).lean();
+      return rows.map((r) => stripMongoDoc<ServiceItem>(r));
     }
     return includeInactive
       ? [...this.localData.services]
@@ -580,16 +1131,17 @@ class SahulatRepository {
 
   async findServiceById(id: string): Promise<ServiceItem | null> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb.collection<ServiceItem>('services').findOne({ id });
+    if (this.useMongoose) {
+      const doc = await ServiceModel.findOne({ id }).lean();
+      return doc ? stripMongoDoc<ServiceItem>(doc) : null;
     }
     return this.localData.services.find((s) => s.id === id) ?? null;
   }
 
   async createService(service: ServiceItem): Promise<ServiceItem> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<ServiceItem>('services').insertOne({ ...service });
+    if (this.useMongoose) {
+      await ServiceModel.create({ ...service });
       return service;
     }
     this.localData.services.unshift(service);
@@ -599,8 +1151,8 @@ class SahulatRepository {
 
   async updateService(id: string, patch: Partial<ServiceItem>): Promise<ServiceItem | null> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<ServiceItem>('services').updateOne({ id }, { $set: patch });
+    if (this.useMongoose) {
+      await ServiceModel.updateOne({ id }, { $set: patch });
       return this.findServiceById(id);
     }
     const idx = this.localData.services.findIndex((s) => s.id === id);
@@ -612,8 +1164,8 @@ class SahulatRepository {
 
   async deleteService(id: string): Promise<boolean> {
     await this.init();
-    if (this.mongoDb) {
-      const res = await this.mongoDb.collection<ServiceItem>('services').deleteOne({ id });
+    if (this.useMongoose) {
+      const res = await ServiceModel.deleteOne({ id });
       return res.deletedCount > 0;
     }
     const prevLen = this.localData.services.length;
@@ -626,28 +1178,26 @@ class SahulatRepository {
   // ---- Bookings ----
   async listBookings(): Promise<BookingRecord[]> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb
-        .collection<BookingRecord>('bookings')
-        .find({})
-        .sort({ createdAt: -1 })
-        .toArray();
+    if (this.useMongoose) {
+      const rows = await BookingModel.find({}).sort({ createdAt: -1 }).lean();
+      return rows.map((r) => stripMongoDoc<BookingRecord>(r));
     }
     return [...this.localData.bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async findBookingById(id: string): Promise<BookingRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb.collection<BookingRecord>('bookings').findOne({ id });
+    if (this.useMongoose) {
+      const doc = await BookingModel.findOne({ id }).lean();
+      return doc ? stripMongoDoc<BookingRecord>(doc) : null;
     }
     return this.localData.bookings.find((b) => b.id === id) ?? null;
   }
 
   async createBooking(booking: BookingRecord): Promise<BookingRecord> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<BookingRecord>('bookings').insertOne({ ...booking });
+    if (this.useMongoose) {
+      await BookingModel.create({ ...booking });
       return booking;
     }
     this.localData.bookings.unshift(booking);
@@ -657,8 +1207,8 @@ class SahulatRepository {
 
   async updateBooking(id: string, patch: Partial<BookingRecord>): Promise<BookingRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<BookingRecord>('bookings').updateOne({ id }, { $set: patch });
+    if (this.useMongoose) {
+      await BookingModel.updateOne({ id }, { $set: patch });
       return this.findBookingById(id);
     }
     const idx = this.localData.bookings.findIndex((b) => b.id === id);
@@ -675,13 +1225,17 @@ class SahulatRepository {
     updatedAt: string
   ): Promise<BookingRecord | null> {
     await this.init();
-    if (this.mongoDb) {
-      const result = await this.mongoDb.collection<BookingRecord>('bookings').findOneAndUpdate(
-        { id: bookingId, status: 'pending', $or: [{ providerId: { $exists: false } }, { providerId: '' }, { providerId: undefined }] },
+    if (this.useMongoose) {
+      const result = await BookingModel.findOneAndUpdate(
+        {
+          id: bookingId,
+          status: 'pending',
+          $or: [{ providerId: { $exists: false } }, { providerId: '' }, { providerId: null }],
+        },
         { $set: { providerId, providerName, status: 'confirmed', updatedAt } },
         { returnDocument: 'after' }
-      );
-      return result ?? null;
+      ).lean();
+      return result ? stripMongoDoc<BookingRecord>(result) : null;
     }
     const idx = this.localData.bookings.findIndex(
       (b) => b.id === bookingId && b.status === 'pending' && !b.providerId
@@ -698,11 +1252,113 @@ class SahulatRepository {
     return this.localData.bookings[idx];
   }
 
+  // ---- Reviews ----
+  async createReview(review: ReviewRecord): Promise<ReviewRecord> {
+    await this.init();
+    if (this.useMongoose) {
+      await ReviewModel.create({ ...review });
+      return review;
+    }
+    this.localData.reviews.unshift(review);
+    this.saveLocalStore();
+    return review;
+  }
+
+  async listReviewsByService(serviceId: string): Promise<ReviewRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const rows = await ReviewModel.find({ serviceId }).sort({ createdAt: -1 }).limit(30).lean();
+      return rows.map((r) => stripMongoDoc<ReviewRecord>(r));
+    }
+    return this.localData.reviews
+      .filter((r) => r.serviceId === serviceId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 30);
+  }
+
+  // ---- Sahulat Service Passport ----
+  async upsertPassportRecord(record: ServicePassportRecord): Promise<ServicePassportRecord> {
+    await this.init();
+    if (this.useMongoose) {
+      const existing = await ServicePassportModel.findOne({ bookingId: record.bookingId }).lean();
+      if (existing) {
+        return stripMongoDoc<ServicePassportRecord>(existing);
+      }
+      await ServicePassportModel.create({ ...record });
+      return record;
+    }
+    const existing = this.localData.passports.find((p) => p.bookingId === record.bookingId);
+    if (existing) return existing;
+    this.localData.passports.unshift(record);
+    this.saveLocalStore();
+    return record;
+  }
+
+  async findPassportById(id: string): Promise<ServicePassportRecord | null> {
+    await this.init();
+    if (this.useMongoose) {
+      const doc = await ServicePassportModel.findOne({ id }).lean();
+      return doc ? stripMongoDoc<ServicePassportRecord>(doc) : null;
+    }
+    return this.localData.passports.find((p) => p.id === id) ?? null;
+  }
+
+  async updatePassportPhotos(
+    id: string,
+    patch: { beforePhotoUrl?: string; afterPhotoUrl?: string }
+  ): Promise<ServicePassportRecord | null> {
+    await this.init();
+    if (this.useMongoose) {
+      await ServicePassportModel.updateOne({ id }, { $set: patch });
+      return this.findPassportById(id);
+    }
+    const idx = this.localData.passports.findIndex((p) => p.id === id);
+    if (idx === -1) return null;
+    this.localData.passports[idx] = { ...this.localData.passports[idx], ...patch };
+    this.saveLocalStore();
+    return this.localData.passports[idx];
+  }
+
+  async listPassportsForCustomer(customerId: string): Promise<ServicePassportRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const rows = await ServicePassportModel.find({ customerId })
+        .sort({ completedAt: -1 })
+        .lean();
+      return rows.map((r) => stripMongoDoc<ServicePassportRecord>(r));
+    }
+    return this.localData.passports
+      .filter((p) => p.customerId === customerId)
+      .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  }
+
+  async listPassportsForProvider(providerId: string): Promise<ServicePassportRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const rows = await ServicePassportModel.find({ providerId })
+        .sort({ completedAt: -1 })
+        .lean();
+      return rows.map((r) => stripMongoDoc<ServicePassportRecord>(r));
+    }
+    return this.localData.passports
+      .filter((p) => p.providerId === providerId)
+      .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  }
+
+  async listAllPassports(): Promise<ServicePassportRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const rows = await ServicePassportModel.find({}).sort({ completedAt: -1 }).lean();
+      return rows.map((r) => stripMongoDoc<ServicePassportRecord>(r));
+    }
+    return [...this.localData.passports].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  }
+
   // ---- Audit Logs ----
   async addAuditLog(entry: AuditLogEntry): Promise<void> {
     await this.init();
-    if (this.mongoDb) {
-      await this.mongoDb.collection<AuditLogEntry>('audit_logs').insertOne({ ...entry });
+    if (this.useMongoose) {
+      await AuditLogModel.create({ ...entry });
       return;
     }
     this.localData.auditLogs.unshift(entry);
@@ -714,17 +1370,12 @@ class SahulatRepository {
 
   async listAuditLogs(limit = 40): Promise<AuditLogEntry[]> {
     await this.init();
-    if (this.mongoDb) {
-      return this.mongoDb
-        .collection<AuditLogEntry>('audit_logs')
-        .find({})
-        .sort({ createdAt: -1 })
-        .limit(limit)
-        .toArray();
+    if (this.useMongoose) {
+      const rows = await AuditLogModel.find({}).sort({ createdAt: -1 }).limit(limit).lean();
+      return rows.map((r) => stripMongoDoc<AuditLogEntry>(r));
     }
     return this.localData.auditLogs.slice(0, limit);
   }
 }
 
 export const db = new SahulatRepository();
-

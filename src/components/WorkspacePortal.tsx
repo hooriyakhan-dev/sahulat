@@ -1,15 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
+  AlertTriangle,
   Bell,
+  CalendarClock,
+  Camera,
   CheckCircle2,
   DollarSign,
+  FileCheck2,
   FileText,
   Landmark,
   MapPin,
+  MessageCircle,
   Percent,
   Printer,
   ReceiptText,
+  RefreshCw,
   ShieldCheck,
+  Star,
   Tag,
   TrendingUp,
   Wrench,
@@ -24,9 +31,11 @@ import type {
   PublicProvider,
   PublicUser,
   ServiceItem,
+  ServicePassportRecord,
   WalletTransaction,
 } from '../types/sahulat';
 import { AdminConsole } from './AdminConsole';
+import { buildWhatsAppUrl } from './FloatingWhatsApp';
 import { ServicesDirectory } from './PublicPages';
 import { formatPKR, SAHULAT_LOGO_PATH } from './SahulatDefs';
 import type { TradeTheme } from './TradeAnimations';
@@ -38,6 +47,7 @@ interface WorkspacePortalProps {
   setPg: (pg: string) => void;
   city: string;
   setCity: (city: string) => void;
+  whatsappNumber?: string;
   services: ServiceItem[];
   providers: PublicProvider[];
   bookings: BookingRecord[];
@@ -55,10 +65,10 @@ interface WorkspacePortalProps {
 const STAGE_ORDER: BookingStatus[] = ['pending', 'confirmed', 'en_route', 'in_progress', 'completed'];
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
-  pending: 'Requested',
-  confirmed: 'Accepted',
-  en_route: 'On the way',
-  in_progress: 'In progress',
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  en_route: 'On the Way',
+  in_progress: 'In Progress',
   completed: 'Completed',
   cancelled: 'Cancelled',
 };
@@ -137,6 +147,35 @@ const PROVIDER_CHECKLIST_ITEMS = [
   'Work zone left clean & care notes shared',
 ];
 
+async function compressImageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read photo file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image format.'));
+      img.onload = () => {
+        const maxSide = 720;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas unavailable.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function WorkspacePortal({
   user,
   token,
@@ -144,6 +183,7 @@ export function WorkspacePortal({
   setPg,
   city,
   setCity,
+  whatsappNumber = '923001234567',
   services,
   providers,
   bookings,
@@ -161,9 +201,32 @@ export function WorkspacePortal({
   const [topupAmount, setTopupAmount] = useState(2000);
   const [topupMethod, setTopupMethod] = useState('JazzCash');
   const [busyId, setBusyId] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Provider completion inputs
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
   const [checklists, setChecklists] = useState<Record<string, string[]>>({});
+  const [providerBeforePhotos, setProviderBeforePhotos] = useState<Record<string, string>>({});
+  const [providerAfterPhotos, setProviderAfterPhotos] = useState<Record<string, string>>({});
+
+  // Customer Warranty Receipt, Reschedule, Cancel & Reviews state
   const [receiptBooking, setReceiptBooking] = useState<BookingRecord | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<BookingRecord | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleSlot, setRescheduleSlot] = useState('11:00');
+  const [rescheduleReason, setRescheduleReason] = useState('');
+
+  const [reviewDrafts, setReviewDrafts] = useState<
+    Record<string, { rating: number; comment: string }>
+  >({});
+
+  // Service Passport state
+  const [passportRecords, setPassportRecords] = useState<ServicePassportRecord[]>([]);
+  const [loadingPassport, setLoadingPassport] = useState(false);
+  const [editingPassportId, setEditingPassportId] = useState<string | null>(null);
+  const [passportBeforeUrl, setPassportBeforeUrl] = useState('');
+  const [passportAfterUrl, setPassportAfterUrl] = useState('');
 
   // Profile, Address Vault & Password state
   const [profForm, setProfForm] = useState({
@@ -190,6 +253,38 @@ export function WorkspacePortal({
       onToast((err as Error).message || 'Action failed.');
     } finally {
       setBusyId('');
+    }
+  };
+
+  const loadPassport = useCallback(async () => {
+    if (user.role !== 'customer') return;
+    setLoadingPassport(true);
+    try {
+      const res = await api.listPassportRecords(token);
+      setPassportRecords(res.records);
+    } catch (err) {
+      onToast((err as Error).message || 'Unable to load Service Passport.');
+    } finally {
+      setLoadingPassport(false);
+    }
+  }, [token, user.role, onToast]);
+
+  useEffect(() => {
+    if (user.role === 'customer' && pg === 'passport') {
+      void loadPassport();
+    }
+  }, [pg, user.role, loadPassport]);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefreshAll();
+      if (user.role === 'customer' && pg === 'passport') {
+        await loadPassport();
+      }
+      onToast('Live status updated');
+    } finally {
+      setRefreshing(false);
     }
   };
 
@@ -285,7 +380,7 @@ export function WorkspacePortal({
             />
           </label>
           <label className="block text-xs font-bold mb-4">
-            Emergency contact (name & phone)
+            Emergency contact (name &amp; phone)
             <input
               className={inp}
               value={profForm.emergencyContact}
@@ -495,6 +590,308 @@ export function WorkspacePortal({
       );
     }
 
+    if (pg === 'passport') {
+      const remindersList = passportRecords.filter((r) => Boolean(r.maintenanceReminder));
+      return (
+        <div className="space-y-6">
+          <div className="rounded-3xl bg-gradient-to-r from-wine/95 via-wined/95 to-ink/95 text-cream p-6 md:p-8 shadow-xl flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gold">
+                <FileCheck2 className="w-4 h-4" />
+                <span>SAHULAT SERVICE PASSPORT</span>
+              </div>
+              <h2 className="font-display font-extrabold text-2xl md:text-3xl mt-1">
+                Verified Home &amp; Clinical Care History
+              </h2>
+              <p className="text-xs text-cream/75 mt-1 max-w-xl">
+                Every completed booking automatically generates a permanent Service Passport record with specialist details, final price, work summary, optional before/after photos, and relevant maintenance reminders.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={refreshing || loadingPassport}
+                className="inline-flex items-center gap-1.5 glass-pill text-cream text-xs font-bold px-4 py-2.5 rounded-full"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loadingPassport ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPg('home')}
+                className="bg-cream text-ink text-xs font-bold px-4 py-2.5 rounded-full"
+              >
+                + Book service
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <Stat
+              icon={<FileCheck2 className="w-5 h-5" />}
+              label="Completed Passport Records"
+              value={passportRecords.length}
+            />
+            <Stat
+              icon={<CalendarClock className="w-5 h-5" />}
+              label="Relevant Maintenance Reminders"
+              value={remindersList.length}
+            />
+            <Stat
+              icon={<Camera className="w-5 h-5" />}
+              label="Photo-Documented Visits"
+              value={passportRecords.filter((r) => r.beforePhotoUrl || r.afterPhotoUrl).length}
+            />
+          </div>
+
+          {loadingPassport ? (
+            <Card>
+              <p className="text-sm text-ink/60 py-6 text-center">Loading your Service Passport records...</p>
+            </Card>
+          ) : passportRecords.length === 0 ? (
+            <Card>
+              <div className="py-8 text-center space-y-2">
+                <FileCheck2 className="w-10 h-10 text-wine/50 mx-auto" />
+                <h3 className="font-display font-bold text-lg">No Service Passport records yet</h3>
+                <p className="text-xs text-ink/60 max-w-md mx-auto">
+                  Once any booking reaches <b>Completed</b> status, your Service Passport automatically records the provider, final PKR price, work summary, photos, and maintenance reminders here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPg('home')}
+                  className="mt-2 bg-wine text-cream text-xs font-bold rounded-full px-5 py-2.5"
+                >
+                  Browse Verified Services →
+                </button>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid gap-4">
+              {passportRecords.map((rec) => {
+                const isEditingPhotos = editingPassportId === rec.id;
+                return (
+                  <Card key={rec.id} className="space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
+                            {rec.referenceCode}
+                          </span>
+                          <span className="text-xs font-bold text-ink/60">{rec.serviceCategory}</span>
+                          {rec.isEmergency && (
+                            <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              <AlertTriangle className="w-3 h-3" />
+                              EMERGENCY
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display font-extrabold text-xl mt-1.5">{rec.serviceTitle}</h3>
+                        <div className="text-xs text-ink/65 mt-0.5">
+                          Provider: <b className="text-wine">{rec.providerName || 'Sahulat Verified Pro'} ✔</b> ·
+                          Visit Date: <span className="font-mono">{rec.bookingDate}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="font-mono font-extrabold text-xl text-wine">
+                          {formatPKR(rec.finalPrice)}
+                        </div>
+                        <div className="text-[11px] text-ink/50">
+                          Completed {new Date(rec.completedAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-white/75 border border-ink/10 p-3.5 text-xs space-y-2">
+                      <div className="font-bold uppercase tracking-wider text-[10px] text-wine">
+                        Verified Work Summary
+                      </div>
+                      <p className="text-ink/80 leading-relaxed">{rec.workSummary}</p>
+                      {rec.checklistCompleted && rec.checklistCompleted.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {rec.checklistCompleted.map((item) => (
+                            <span
+                              key={item}
+                              className="text-[11px] bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold"
+                            >
+                              ✓ {item}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Relevant Maintenance Reminder (shown ONLY when applicable) */}
+                    {rec.maintenanceReminder && (
+                      <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <div className="inline-flex items-center gap-1.5 font-bold text-amber-950">
+                            <CalendarClock className="w-4 h-4 text-wine" />
+                            <span>Maintenance Reminder: {rec.maintenanceReminder.title}</span>
+                          </div>
+                          <p className="text-ink/70 mt-0.5">{rec.maintenanceReminder.reason}</p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-mono font-bold text-wine">
+                            Due {rec.maintenanceReminder.dueDate}
+                          </div>
+                          <div className="text-[10px] text-ink/55">
+                            Every {rec.maintenanceReminder.intervalDays} days
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Before / After Photos */}
+                    {(rec.beforePhotoUrl || rec.afterPhotoUrl) && (
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {rec.beforePhotoUrl && (
+                          <div className="rounded-2xl overflow-hidden border border-ink/10 bg-white">
+                            <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-ink/60 bg-cream/60">
+                              Before Visit
+                            </div>
+                            <img
+                              src={rec.beforePhotoUrl}
+                              alt={`Before ${rec.serviceTitle}`}
+                              className="w-full h-40 object-cover"
+                            />
+                          </div>
+                        )}
+                        {rec.afterPhotoUrl && (
+                          <div className="rounded-2xl overflow-hidden border border-ink/10 bg-white">
+                            <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50">
+                              After Completion
+                            </div>
+                            <img
+                              src={rec.afterPhotoUrl}
+                              alt={`After ${rec.serviceTitle}`}
+                              className="w-full h-40 object-cover"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {isEditingPhotos ? (
+                      <div className="rounded-2xl bg-cream/85 border border-ink/12 p-4 space-y-3 text-xs">
+                        <div className="font-bold text-wine uppercase tracking-wider text-[11px]">
+                          Attach Optional Before &amp; After Photos
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label className="font-bold block">Before Photo URL or Upload</label>
+                            <input
+                              value={passportBeforeUrl}
+                              onChange={(e) => setPassportBeforeUrl(e.target.value)}
+                              placeholder="https://... or upload below"
+                              className="w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs"
+                            />
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  const dataUrl = await compressImageFileToDataUrl(file);
+                                  setPassportBeforeUrl(dataUrl);
+                                } catch (err) {
+                                  onToast((err as Error).message);
+                                }
+                              }}
+                              className="block w-full text-[11px]"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="font-bold block">After Photo URL or Upload</label>
+                            <input
+                              value={passportAfterUrl}
+                              onChange={(e) => setPassportAfterUrl(e.target.value)}
+                              placeholder="https://... or upload below"
+                              className="w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs"
+                            />
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  const dataUrl = await compressImageFileToDataUrl(file);
+                                  setPassportAfterUrl(dataUrl);
+                                } catch (err) {
+                                  onToast((err as Error).message);
+                                }
+                              }}
+                              className="block w-full text-[11px]"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingPassportId(null)}
+                            className="border border-ink/20 rounded-xl px-4 py-2 font-bold"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === rec.id}
+                            onClick={() =>
+                              runAction(rec.id, async () => {
+                                await api.updatePassportPhotos(token, rec.id, {
+                                  beforePhotoUrl: passportBeforeUrl.trim() || undefined,
+                                  afterPhotoUrl: passportAfterUrl.trim() || undefined,
+                                });
+                                setEditingPassportId(null);
+                                await loadPassport();
+                                onToast('Service Passport photos updated');
+                              })
+                            }
+                            className="bg-wine text-cream rounded-xl px-4 py-2 font-bold"
+                          >
+                            {busyId === rec.id ? 'Saving...' : 'Save Photos'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ink/10">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPassportId(rec.id);
+                            setPassportBeforeUrl(rec.beforePhotoUrl || '');
+                            setPassportAfterUrl(rec.afterPhotoUrl || '');
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-wine hover:underline"
+                        >
+                          <Camera className="w-3.5 h-3.5" />
+                          <span>
+                            {rec.beforePhotoUrl || rec.afterPhotoUrl
+                              ? 'Update Before / After Photos'
+                              : '+ Add Before / After Photos'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPg('home')}
+                          className="text-xs font-bold text-ink/70 hover:text-wine"
+                        >
+                          Book follow-up visit →
+                        </button>
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (pg === 'wallet') {
       return (
         <div className="grid md:grid-cols-3 gap-5">
@@ -601,9 +998,36 @@ export function WorkspacePortal({
       if (bookingFilter === 'past') return isPast;
       return true;
     });
+    const completedCount = bookings.filter((b) => b.status === 'completed').length;
+    const todayIso = new Date().toISOString().split('T')[0];
 
     return (
       <div>
+        {completedCount > 0 && (
+          <div className="mb-4 rounded-2xl glass-surface-strong border border-wine/20 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-wine text-cream grid place-items-center shrink-0">
+                <FileCheck2 className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="font-bold text-sm text-ink">
+                  Your Sahulat Service Passport has {completedCount} verified {completedCount === 1 ? 'record' : 'records'}
+                </div>
+                <div className="text-xs text-ink/60">
+                  View work summaries, photos &amp; maintenance reminders in one place.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPg('passport')}
+              className="bg-wine text-cream text-xs font-bold rounded-full px-4 py-2"
+            >
+              Open Service Passport →
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
           <div className="flex gap-2">
             {(['all', 'active', 'past'] as const).map((k) => (
@@ -621,132 +1045,266 @@ export function WorkspacePortal({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setPg('home')}
-            className="bg-wine text-cream text-sm font-bold rounded-full px-5 py-2"
-          >
-            + Book new service
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 glass-pill-light text-ink text-xs font-bold rounded-full px-3.5 py-2"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-wine' : ''}`} />
+              <span>Refresh status</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPg('home')}
+              className="bg-wine text-cream text-sm font-bold rounded-full px-5 py-2"
+            >
+              + Book new service
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-4">
-          {filteredBookings.map((b) => (
-            <Card key={b.id}>
-              <div className="flex justify-between gap-3 flex-wrap">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
-                      {b.referenceCode}
-                    </span>
-                    <span className="font-display font-bold text-lg">{b.serviceTitle}</span>
-                  </div>
-                  <div className="text-xs text-ink/60 mt-1">
-                    {b.providerName ? `Specialist: ${b.providerName}` : 'Awaiting specialist match'} ·{' '}
-                    {b.scheduledDate} at {b.scheduledSlot}
-                  </div>
-                  <div className="text-xs text-ink/65 mt-1 inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-wine shrink-0" />
-                    <span>{b.address}, {b.city}</span>
-                  </div>
-                  {b.voucherCode && (b.discountAmount || 0) > 0 && (
-                    <div className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                      <Tag className="w-3 h-3" />
-                      <span>{b.voucherCode} saved {formatPKR(b.discountAmount || 0)}</span>
+          {filteredBookings.map((b) => {
+            const draft = reviewDrafts[b.id] || { rating: 5, comment: '' };
+            const isEmergency = Boolean(b.isEmergency || b.urgency === 'emergency');
+            return (
+              <Card key={b.id}>
+                <div className="flex justify-between gap-3 flex-wrap">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
+                        {b.referenceCode}
+                      </span>
+                      {isEmergency && (
+                        <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>EMERGENCY 60M</span>
+                        </span>
+                      )}
+                      <span className="font-display font-bold text-lg">{b.serviceTitle}</span>
                     </div>
-                  )}
-                </div>
-
-                <div className="text-right">
-                  <Badge status={b.status}>{STATUS_LABELS[b.status]}</Badge>
-                  <div className="font-mono font-bold text-lg text-ink mt-1">
-                    {formatPKR(b.totalPrice)}
-                  </div>
-                  <div className="text-[11px] text-ink/50 uppercase font-semibold">{b.payMethod}</div>
-                </div>
-              </div>
-
-              <BookingStages status={b.status} />
-
-              <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-ink/10">
-                <div className="flex items-center gap-3 flex-wrap">
-                  {b.verificationPin && b.status !== 'completed' && b.status !== 'cancelled' && (
-                    <div className="bg-cream border border-wine/20 rounded-xl px-3 py-1.5 text-xs">
-                      <span className="text-ink/60 mr-1.5">Completion PIN:</span>
-                      <b className="font-mono text-sm tracking-widest text-wine">{b.verificationPin}</b>
+                    <div className="text-xs text-ink/60 mt-1">
+                      {b.providerName ? `Specialist: ${b.providerName}` : 'Awaiting specialist match'} ·{' '}
+                      {b.scheduledDate} at {b.scheduledSlot}
+                      {b.rescheduledAt && (
+                        <span className="text-wine font-semibold"> (Rescheduled)</span>
+                      )}
                     </div>
-                  )}
+                    <div className="text-xs text-ink/65 mt-1 inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-wine shrink-0" />
+                      <span>{b.address}, {b.city}</span>
+                    </div>
+                    {b.voucherCode && (b.discountAmount || 0) > 0 && (
+                      <div className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                        <Tag className="w-3 h-3" />
+                        <span>{b.voucherCode} saved {formatPKR(b.discountAmount || 0)}</span>
+                      </div>
+                    )}
+                  </div>
 
-                  {(b.status === 'pending' || b.status === 'confirmed') && (
-                    <button
-                      type="button"
-                      disabled={busyId === b.id}
-                      onClick={() =>
-                        runAction(b.id, async () => {
-                          const res = await api.updateBookingStatus(token, b.id, {
-                            status: 'cancelled',
-                          });
-                          if (typeof res.walletBalance === 'number') {
-                            onUpdateWallet(res.walletBalance);
-                          }
-                          await onRefreshAll();
-                          onToast(
-                            b.payMethod === 'wallet'
-                              ? 'Booking cancelled and Wallet refunded'
-                              : 'Booking cancelled'
-                          );
-                        })
-                      }
-                      className="text-xs font-bold border border-red-300 text-red-700 rounded-xl px-3 py-1.5 hover:bg-red-50"
-                    >
-                      Cancel booking
-                    </button>
-                  )}
+                  <div className="text-right">
+                    <Badge status={b.status}>{STATUS_LABELS[b.status]}</Badge>
+                    <div className="font-mono font-bold text-lg text-ink mt-1">
+                      {formatPKR(b.totalPrice)}
+                    </div>
+                    <div className="text-[11px] text-ink/50 uppercase font-semibold">{b.payMethod}</div>
+                  </div>
                 </div>
 
-                {b.status === 'completed' && (
-                  <div className="flex items-center gap-3 flex-wrap text-sm">
-                    <button
-                      type="button"
-                      onClick={() => setReceiptBooking(b)}
-                      className="inline-flex items-center gap-1.5 bg-cream border border-wine/30 text-wine text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-wine hover:text-cream transition"
-                    >
-                      <ReceiptText className="w-3.5 h-3.5" />
-                      <span>30-Day Warranty Receipt</span>
-                    </button>
+                <BookingStages status={b.status} />
 
-                    {b.rating ? (
-                      <span className="font-bold text-wine">Rated ★ {b.rating}/5</span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-xs font-semibold text-ink/70">
-                        Rate visit:
-                        {[1, 2, 3, 4, 5].map((star) => (
+                <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-ink/10">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {b.verificationPin && b.status !== 'completed' && b.status !== 'cancelled' && (
+                      <div className="bg-cream border border-wine/20 rounded-xl px-3 py-1.5 text-xs">
+                        <span className="text-ink/60 mr-1.5">Completion PIN:</span>
+                        <b className="font-mono text-sm tracking-widest text-wine">{b.verificationPin}</b>
+                      </div>
+                    )}
+
+                    <a
+                      href={buildWhatsAppUrl(whatsappNumber, b, user.name)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold bg-[#128C7E] text-white rounded-xl px-3 py-1.5"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+
+                    {(b.status === 'pending' || b.status === 'confirmed') && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRescheduleTarget(b);
+                            setRescheduleDate(b.scheduledDate >= todayIso ? b.scheduledDate : todayIso);
+                            setRescheduleSlot(b.scheduledSlot);
+                            setRescheduleReason('');
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-bold border border-ink/20 bg-white text-ink rounded-xl px-3 py-1.5 hover:border-wine"
+                        >
+                          <CalendarClock className="w-3.5 h-3.5 text-wine" />
+                          <span>Reschedule</span>
+                        </button>
+
+                        {confirmCancelId === b.id ? (
+                          <span className="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-xl px-2.5 py-1 text-xs">
+                            <span className="font-bold text-red-800">Cancel?</span>
+                            <button
+                              type="button"
+                              disabled={busyId === b.id}
+                              onClick={() =>
+                                runAction(b.id, async () => {
+                                  const res = await api.updateBookingStatus(token, b.id, {
+                                    status: 'cancelled',
+                                  });
+                                  setConfirmCancelId(null);
+                                  if (typeof res.walletBalance === 'number') {
+                                    onUpdateWallet(res.walletBalance);
+                                  }
+                                  await onRefreshAll();
+                                  onToast(
+                                    b.payMethod === 'wallet'
+                                      ? 'Booking cancelled and Wallet refunded'
+                                      : 'Booking cancelled'
+                                  );
+                                })
+                              }
+                              className="bg-red-700 text-white font-bold px-2.5 py-0.5 rounded-lg"
+                            >
+                              Yes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelId(null)}
+                              className="text-ink/70 font-bold px-1.5"
+                            >
+                              Keep
+                            </button>
+                          </span>
+                        ) : (
                           <button
-                            key={star}
                             type="button"
+                            onClick={() => setConfirmCancelId(b.id)}
+                            className="text-xs font-bold border border-red-300 text-red-700 rounded-xl px-3 py-1.5 hover:bg-red-50"
+                          >
+                            Cancel booking
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {b.status === 'completed' && (
+                    <div className="flex items-center gap-2.5 flex-wrap text-sm">
+                      <button
+                        type="button"
+                        onClick={() => setPg('passport')}
+                        className="inline-flex items-center gap-1.5 bg-ink text-cream text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-wine transition"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        <span>View Service Passport</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptBooking(b)}
+                        className="inline-flex items-center gap-1.5 bg-cream border border-wine/30 text-wine text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-wine hover:text-cream transition"
+                      >
+                        <ReceiptText className="w-3.5 h-3.5" />
+                        <span>30-Day Warranty Receipt</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Reviews & 5-Star Ratings (Completed Bookings Only) */}
+                {b.status === 'completed' && (
+                  <div className="mt-3 pt-3 border-t border-ink/10">
+                    {b.rating ? (
+                      <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1.5 font-bold text-emerald-900">
+                          <span className="inline-flex items-center text-amber-500">
+                            {Array.from({ length: b.rating }).map((_, idx) => (
+                              <Star key={idx} className="w-3.5 h-3.5 fill-amber-500" />
+                            ))}
+                          </span>
+                          <span>You rated {b.rating}/5</span>
+                        </div>
+                        {b.reviewComment && (
+                          <span className="text-ink/75 italic">&ldquo;{b.reviewComment}&rdquo;</span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl bg-cream/85 border border-ink/10 p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-wine uppercase tracking-wider">
+                            Rate Completed Visit &amp; Leave Review
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() =>
+                                  setReviewDrafts((prev) => ({
+                                    ...prev,
+                                    [b.id]: { ...draft, rating: star },
+                                  }))
+                                }
+                                className="p-0.5 transition hover:scale-110"
+                                aria-label={`Select ${star} stars`}
+                              >
+                                <Star
+                                  className={`w-5 h-5 ${
+                                    star <= draft.rating
+                                      ? 'text-amber-500 fill-amber-500'
+                                      : 'text-ink/25'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            value={draft.comment}
+                            onChange={(e) =>
+                              setReviewDrafts((prev) => ({
+                                ...prev,
+                                [b.id]: { ...draft, comment: e.target.value },
+                              }))
+                            }
+                            placeholder="Share feedback on timeliness, quality & specialist conduct..."
+                            className="flex-1 border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === b.id || draft.comment.trim().length < 3}
                             onClick={() =>
                               runAction(b.id, async () => {
                                 await api.reviewBooking(token, b.id, {
-                                  rating: star,
-                                  comment: 'Verified Sahulat visit rating',
+                                  rating: draft.rating,
+                                  comment: draft.comment.trim(),
                                 });
                                 await onRefreshAll();
-                                onToast('Thank you for rating your specialist!');
+                                onToast('Thank you! Your review has been published.');
                               })
                             }
-                            className="text-amber-500 text-lg hover:scale-125 transition"
-                            aria-label={`Rate ${star} stars`}
+                            className="bg-wine disabled:opacity-40 text-cream text-xs font-bold rounded-xl px-4 py-2 shrink-0"
                           >
-                            ★
+                            {busyId === b.id ? 'Submitting...' : 'Submit Review'}
                           </button>
-                        ))}
-                      </span>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
 
           {filteredBookings.length === 0 && (
             <Card>
@@ -756,6 +1314,103 @@ export function WorkspacePortal({
             </Card>
           )}
         </div>
+
+        {/* Reschedule Modal */}
+        {rescheduleTarget && (
+          <div
+            className="fixed inset-0 bg-ink/60 backdrop-blur-md z-50 grid place-items-center p-4"
+            onClick={() => setRescheduleTarget(null)}
+          >
+            <div
+              className="glass-surface-strong text-ink rounded-3xl p-6 w-full max-w-md space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="font-mono text-xs font-bold text-wine">
+                    {rescheduleTarget.referenceCode}
+                  </div>
+                  <h3 className="font-display font-extrabold text-xl mt-0.5">
+                    Reschedule {rescheduleTarget.serviceTitle}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRescheduleTarget(null)}
+                  className="w-8 h-8 rounded-full border border-ink/15 grid place-items-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs font-bold block">
+                  New Date
+                  <input
+                    type="date"
+                    min={todayIso}
+                    value={rescheduleDate}
+                    onChange={(e) => setRescheduleDate(e.target.value)}
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-sm font-normal"
+                  />
+                </label>
+                <label className="text-xs font-bold block">
+                  New Slot
+                  <select
+                    value={rescheduleSlot}
+                    onChange={(e) => setRescheduleSlot(e.target.value)}
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-sm font-normal"
+                  >
+                    {['09:00', '11:00', '13:00', '15:00', '17:00', '19:00'].map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="text-xs font-bold block">
+                Reason (optional)
+                <input
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                  placeholder="e.g. Family unavailable in morning slot"
+                  className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-sm font-normal"
+                />
+              </label>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleTarget(null)}
+                  className="flex-1 border border-ink/20 rounded-xl py-2.5 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!rescheduleDate || busyId === rescheduleTarget.id}
+                  onClick={() =>
+                    runAction(rescheduleTarget.id, async () => {
+                      await api.rescheduleBooking(token, rescheduleTarget.id, {
+                        scheduledDate: rescheduleDate,
+                        scheduledSlot: rescheduleSlot,
+                        reason: rescheduleReason.trim() || undefined,
+                      });
+                      setRescheduleTarget(null);
+                      await onRefreshAll();
+                      onToast('Booking rescheduled cleanly');
+                    })
+                  }
+                  className="flex-1 bg-wine text-cream rounded-xl py-2.5 text-xs font-bold"
+                >
+                  {busyId === rescheduleTarget.id ? 'Updating...' : 'Save New Time'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Printable 30-Day Warranty & Clinical Service Receipt Modal */}
         {receiptBooking && (
@@ -814,7 +1469,7 @@ export function WorkspacePortal({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-ink/55">Visit Date & Slot</span>
+                  <span className="text-ink/55">Visit Date &amp; Slot</span>
                   <span className="font-mono">
                     {receiptBooking.scheduledDate} · {receiptBooking.scheduledSlot}
                   </span>
@@ -829,7 +1484,7 @@ export function WorkspacePortal({
 
               <div className="py-3 space-y-1.5 text-xs border-b border-dashed border-ink/20">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-ink/55">
-                  Safety & Quality Checklist
+                  Safety &amp; Quality Checklist
                 </div>
                 {(receiptBooking.checklistCompleted && receiptBooking.checklistCompleted.length > 0
                   ? receiptBooking.checklistCompleted
@@ -901,7 +1556,9 @@ export function WorkspacePortal({
   // =====================================================
   if (user.role === 'provider') {
     const myJobs = bookings.filter((b) => b.providerId === user.id);
-    const openQueue = bookings.filter((b) => b.status === 'pending' && !b.providerId);
+    const openQueue = bookings
+      .filter((b) => b.status === 'pending' && !b.providerId)
+      .sort((a, b) => Number(Boolean(b.isEmergency || b.urgency === 'emergency')) - Number(Boolean(a.isEmergency || a.urgency === 'emergency')));
     const completedJobs = myJobs.filter((b) => b.status === 'completed');
     const grossTotal = completedJobs.reduce((sum, b) => sum + b.totalPrice, 0);
 
@@ -1006,7 +1663,7 @@ export function WorkspacePortal({
 
     if (pg === 'jobs') {
       const nextStepMap: Partial<Record<BookingStatus, [BookingStatus, string]>> = {
-        confirmed: ['en_route', 'Start travel (En route)'],
+        confirmed: ['en_route', 'Start travel (On the Way)'],
         en_route: ['in_progress', 'Arrive & Start job'],
         in_progress: ['completed', 'Verify PIN & Complete'],
       };
@@ -1028,38 +1685,51 @@ export function WorkspacePortal({
                 Open Dispatch Queue ({openQueue.length})
               </h3>
               <div className="grid gap-3">
-                {openQueue.map((b) => (
-                  <Card key={b.id}>
-                    <div className="flex justify-between items-start gap-3 flex-wrap">
-                      <div>
-                        <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
-                          {b.referenceCode}
-                        </span>
-                        <h4 className="font-display font-bold text-lg mt-1">{b.serviceTitle}</h4>
-                        <p className="text-xs text-ink/60">
-                          {b.scheduledDate} at {b.scheduledSlot} · {b.urgency.toUpperCase()} · {b.address}
-                        </p>
+                {openQueue.map((b) => {
+                  const isEmergency = Boolean(b.isEmergency || b.urgency === 'emergency');
+                  return (
+                    <Card key={b.id} className={isEmergency ? 'border-red-600/40 bg-red-50/40' : ''}>
+                      <div className="flex justify-between items-start gap-3 flex-wrap">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
+                              {b.referenceCode}
+                            </span>
+                            {isEmergency && (
+                              <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                                <AlertTriangle className="w-3 h-3" />
+                                <span>EMERGENCY 60M</span>
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="font-display font-bold text-lg mt-1">{b.serviceTitle}</h4>
+                          <p className="text-xs text-ink/60">
+                            {b.scheduledDate} at {b.scheduledSlot} · {b.urgency.toUpperCase()} · {b.address}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-mono font-bold text-lg">{formatPKR(b.totalPrice)}</div>
+                          <button
+                            type="button"
+                            disabled={busyId === b.id}
+                            onClick={() =>
+                              runAction(b.id, async () => {
+                                await api.claimBooking(token, b.id);
+                                await onRefreshAll();
+                                onToast(`Claimed ${b.referenceCode}! Customer address unlocked.`);
+                              })
+                            }
+                            className={`mt-2 text-white text-xs font-bold rounded-full px-4 py-2 ${
+                              isEmergency ? 'bg-red-700' : 'bg-wine'
+                            }`}
+                          >
+                            Claim dispatch
+                          </button>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-mono font-bold text-lg">{formatPKR(b.totalPrice)}</div>
-                        <button
-                          type="button"
-                          disabled={busyId === b.id}
-                          onClick={() =>
-                            runAction(b.id, async () => {
-                              await api.claimBooking(token, b.id);
-                              await onRefreshAll();
-                              onToast(`Claimed ${b.referenceCode}! Customer address unlocked.`);
-                            })
-                          }
-                          className="mt-2 bg-wine text-cream text-xs font-bold rounded-full px-4 py-2"
-                        >
-                          Claim dispatch
-                        </button>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1069,12 +1739,19 @@ export function WorkspacePortal({
             <div className="grid gap-4">
               {myJobs.map((b) => {
                 const nextAction = nextStepMap[b.status];
+                const isEmergency = Boolean(b.isEmergency || b.urgency === 'emergency');
                 return (
                   <Card key={b.id}>
                     <div className="flex justify-between flex-wrap gap-2">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-mono text-xs font-bold text-wine">{b.referenceCode}</span>
+                          {isEmergency && (
+                            <span className="inline-flex items-center gap-1 bg-red-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              <AlertTriangle className="w-3 h-3" />
+                              EMERGENCY
+                            </span>
+                          )}
                           <span className="font-bold">{b.customerName}</span>
                         </div>
                         <div className="text-sm font-medium mt-0.5">{b.serviceTitle}</div>
@@ -1095,36 +1772,82 @@ export function WorkspacePortal({
                     {nextAction && (
                       <div className="mt-4 pt-3 border-t border-ink/10 space-y-3">
                         {nextAction[0] === 'completed' && (
-                          <div className="rounded-xl bg-cream/80 border border-ink/10 p-3">
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-wine mb-2">
-                              Pre-Completion Safety & Quality Checklist
+                          <>
+                            <div className="rounded-xl bg-cream/80 border border-ink/10 p-3">
+                              <div className="text-[11px] font-bold uppercase tracking-wider text-wine mb-2">
+                                Pre-Completion Safety &amp; Quality Checklist
+                              </div>
+                              <div className="grid sm:grid-cols-3 gap-2">
+                                {PROVIDER_CHECKLIST_ITEMS.map((item) => {
+                                  const selected = checklists[b.id] ?? PROVIDER_CHECKLIST_ITEMS;
+                                  const checked = selected.includes(item);
+                                  return (
+                                    <label
+                                      key={item}
+                                      className="flex items-start gap-2 text-xs text-ink/80 cursor-pointer"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => {
+                                          const next = checked
+                                            ? selected.filter((x) => x !== item)
+                                            : [...selected, item];
+                                          setChecklists({ ...checklists, [b.id]: next });
+                                        }}
+                                        className="mt-0.5 accent-wine"
+                                      />
+                                      <span>{item}</span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
                             </div>
-                            <div className="grid sm:grid-cols-3 gap-2">
-                              {PROVIDER_CHECKLIST_ITEMS.map((item) => {
-                                const selected = checklists[b.id] ?? PROVIDER_CHECKLIST_ITEMS;
-                                const checked = selected.includes(item);
-                                return (
-                                  <label
-                                    key={item}
-                                    className="flex items-start gap-2 text-xs text-ink/80 cursor-pointer"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      onChange={() => {
-                                        const next = checked
-                                          ? selected.filter((x) => x !== item)
-                                          : [...selected, item];
-                                        setChecklists({ ...checklists, [b.id]: next });
-                                      }}
-                                      className="mt-0.5 accent-wine"
-                                    />
-                                    <span>{item}</span>
-                                  </label>
-                                );
-                              })}
+
+                            {/* Optional Before/After Photos for Service Passport */}
+                            <div className="rounded-xl bg-white/75 border border-ink/10 p-3 grid sm:grid-cols-2 gap-2.5 text-xs">
+                              <div>
+                                <label className="font-bold text-[11px] text-ink/70 block mb-1">
+                                  Optional Before Photo (Passport)
+                                </label>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const dataUrl = await compressImageFileToDataUrl(file);
+                                      setProviderBeforePhotos((p) => ({ ...p, [b.id]: dataUrl }));
+                                    } catch (err) {
+                                      onToast((err as Error).message);
+                                    }
+                                  }}
+                                  className="block w-full text-[11px]"
+                                />
+                              </div>
+                              <div>
+                                <label className="font-bold text-[11px] text-ink/70 block mb-1">
+                                  Optional After Photo (Passport)
+                                </label>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const dataUrl = await compressImageFileToDataUrl(file);
+                                      setProviderAfterPhotos((p) => ({ ...p, [b.id]: dataUrl }));
+                                    } catch (err) {
+                                      onToast((err as Error).message);
+                                    }
+                                  }}
+                                  className="block w-full text-[11px]"
+                                />
+                              </div>
                             </div>
-                          </div>
+                          </>
                         )}
 
                         <div className="flex flex-wrap items-center gap-2.5">
@@ -1154,6 +1877,14 @@ export function WorkspacePortal({
                                   checklistCompleted:
                                     nextAction[0] === 'completed'
                                       ? checklists[b.id] ?? PROVIDER_CHECKLIST_ITEMS
+                                      : undefined,
+                                  beforePhotoUrl:
+                                    nextAction[0] === 'completed'
+                                      ? providerBeforePhotos[b.id] || undefined
+                                      : undefined,
+                                  afterPhotoUrl:
+                                    nextAction[0] === 'completed'
+                                      ? providerAfterPhotos[b.id] || undefined
                                       : undefined,
                                 });
                                 await onRefreshAll();
@@ -1240,8 +1971,13 @@ export function WorkspacePortal({
               {activeMyJobs.map((b) => (
                 <div key={b.id} className="flex justify-between items-center py-3 text-sm">
                   <div>
-                    <div className="font-bold">
-                      {b.referenceCode} · {b.serviceTitle}
+                    <div className="font-bold flex items-center gap-2">
+                      <span>{b.referenceCode} · {b.serviceTitle}</span>
+                      {(b.isEmergency || b.urgency === 'emergency') && (
+                        <span className="bg-red-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                          EMERGENCY
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-ink/55">
                       {b.scheduledDate} {b.scheduledSlot} · {b.address}

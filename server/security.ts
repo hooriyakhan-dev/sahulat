@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
-import type { PublicUser, UserRecord, UserRole } from './types.js';
+import type { PublicUser, UserRecord, UserRole } from './types';
 
 // Ephemeral fallback secret per runtime if JWT_SECRET is not provided in environment.
 const FALLBACK_SIGNING_SECRET = crypto.randomBytes(32).toString('hex');
@@ -145,4 +145,3 @@ export function requireRole(...allowedRoles: UserRole[]) {
     return next();
   };
 }
-

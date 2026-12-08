@@ -1,52 +1,210 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import type { ServiceCategory } from '../types/sahulat';
 import { TradeHeaderAnimation, type TradeTheme } from './TradeAnimations';
+
+import heroCareImg from '../assets/images/hero_sahulat_care_1796539763040.jpg';
+import specialistBannerImg from '../assets/images/specialist_team_banner_1796540223355.jpg';
+import plumbingRepairImg from '../assets/images/service_plumbing_repair_1796539765553.jpg';
+import plumbingGeyserImg from '../assets/images/division_plumbing_geyser_1796669831833.jpg';
+import electricalHvacImg from '../assets/images/service_electrical_hvac_1796539763164.jpg';
+import electricalSolarImg from '../assets/images/division_electrical_solar_1796669832842.jpg';
+import applianceTechImg from '../assets/images/service_appliance_tech_1796540222303.jpg';
+import deepSanitizationImg from '../assets/images/service_deep_sanitization_1796539764001.jpg';
+import cleaningSofaImg from '../assets/images/division_cleaning_sofa_1796669833329.jpg';
+import healthVisitImg from '../assets/images/service_health_visit_1796539763650.jpg';
+import doctorVitalsImg from '../assets/images/division_doctor_vitals_1796669833461.jpg';
+import clinicLabImg from '../assets/images/division_clinic_lab_1796669831599.jpg';
+import elderPhysioImg from '../assets/images/service_elder_physio_1796540222324.jpg';
+import beautyBridalImg from '../assets/images/division_beauty_bridal_1796669831160.jpg';
+import carpentryCraftImg from '../assets/images/service_carpentry_craft_1796540221859.jpg';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export const SAHULAT_LOGO_PATH = '/assets/sahulat-logo-alpha.png';
 export const SAHULAT_CREST_PATH = '/assets/sahulat-crest.png';
+export const SAHULAT_WORDMARK_IMG = '/assets/sahulat-logo.png';
 
 export const SAHULAT_IMAGES = {
-  room: '/src/assets/images/hero_sahulat_care_1796539763040.jpg',
-  elec: '/src/assets/images/service_electrical_hvac_1796539763164.jpg',
-  plumb: '/src/assets/images/service_plumbing_repair_1796539765553.jpg',
-  clean: '/src/assets/images/service_deep_sanitization_1796539764001.jpg',
-  doc: '/src/assets/images/service_health_visit_1796539763650.jpg',
-  carpenter: '/src/assets/images/service_carpentry_craft_1796540221859.jpg',
-  appliance: '/src/assets/images/service_appliance_tech_1796540222303.jpg',
-  physio: '/src/assets/images/service_elder_physio_1796540222324.jpg',
-  team: '/src/assets/images/specialist_team_banner_1796540223355.jpg',
+  // Primary Brand & Crew Banners
+  glassBanner: '/assets/aistudio/image_31db0af1.png',
+  room: '/assets/aistudio/image_31db0af1.png',
+  teamHero: '/assets/aistudio/image_6674ce56.png',
+  team: '/assets/aistudio/image_6b3df58c.png',
+  family: '/assets/aistudio/image_2be8345f.png',
+  emblemBanner: '/assets/aistudio/image_1e31e2be.png',
+  careHero: heroCareImg,
+  specialistBanner: specialistBannerImg,
+
+  // Clinic, Doctors, Nursing, Labs & Physiotherapy
+  doc: '/assets/aistudio/image_6d4e0aff.png',
+  doctorVitals: doctorVitalsImg,
+  healthVisit: healthVisitImg,
+  clinicLab: clinicLabImg,
+  physio: elderPhysioImg,
+
+  // Beauticians & Aesthetic Studio
+  facial: '/assets/aistudio/image_8bc86937.png',
+  beautyBridal: beautyBridalImg,
+
+  // Plumbing, Geyser & RO Filtration
+  plumb: '/assets/aistudio/image_3d8afc01.png',
+  plumbingRepair: plumbingRepairImg,
+  plumbingGeyser: plumbingGeyserImg,
+
+  // Electrical, Solar Hybrid, HVAC & Appliances
+  elec: '/assets/aistudio/image_d31ca918.png',
+  electricalHvac: electricalHvacImg,
+  electricalSolar: electricalSolarImg,
+  appliance: applianceTechImg,
+
+  // Deep Sanitization, Sofa Steam & Pest Control
+  clean: '/assets/aistudio/image_9fe281c5.png',
+  deepSanitization: deepSanitizationImg,
+  cleaningSofa: cleaningSofaImg,
+
+  // Carpentry, Smart Locks & Interior Painting
+  carpenter: '/assets/aistudio/image_f5a58bbf.png',
+  carpentryCraft: carpentryCraftImg,
+  paint: '/assets/aistudio/image_8aa18152.png',
 } as const;
+
+export type SahulatDivisionGroup =
+  | 'clinic'
+  | 'beautician'
+  | 'plumbing'
+  | 'electrical'
+  | 'cleaning'
+  | 'craft'
+  | 'crew';
+
+export interface DivisionPhotoEntry {
+  id: string;
+  src: string;
+  label: string;
+  role: string;
+  group: SahulatDivisionGroup;
+}
+
+export const SAHULAT_GALLERY_CATALOG: DivisionPhotoEntry[] = [
+  // Crew & Flagship Heroes
+  { id: 'g_banner', src: SAHULAT_IMAGES.glassBanner, label: 'All-Division Glass Stage', role: 'Flagship Fleet', group: 'crew' },
+  { id: 'g_crew5', src: SAHULAT_IMAGES.teamHero, label: 'Sahulat Dispatch Crew', role: 'Verified Rapid Team', group: 'crew' },
+  { id: 'g_crew7', src: SAHULAT_IMAGES.team, label: '7-Division Specialists', role: 'Multi-Trade Pros', group: 'crew' },
+  { id: 'g_family', src: SAHULAT_IMAGES.family, label: 'Family Home Care', role: 'Household Trust', group: 'crew' },
+  { id: 'g_care', src: SAHULAT_IMAGES.careHero, label: 'Sahulat Home Care', role: 'On-Demand Support', group: 'crew' },
+  { id: 'g_spec', src: SAHULAT_IMAGES.specialistBanner, label: 'Specialist Lineup', role: 'CNIC Checked', group: 'crew' },
+  { id: 'g_emblem', src: SAHULAT_IMAGES.emblemBanner, label: 'Sahulat Official Seal', role: 'All Services · One App', group: 'crew' },
+
+  // Clinic & Home Healthcare
+  { id: 'g_doc_bp', src: SAHULAT_IMAGES.doc, label: 'Clinical BP & Vitals', role: 'Licensed RN & MD', group: 'clinic' },
+  { id: 'g_doc_consult', src: SAHULAT_IMAGES.doctorVitals, label: 'PMDC Doctor Visit', role: 'Home Consultation', group: 'clinic' },
+  { id: 'g_rn_visit', src: SAHULAT_IMAGES.healthVisit, label: 'Post-Op Nursing', role: 'IV & Wound Dressing', group: 'clinic' },
+  { id: 'g_lab', src: SAHULAT_IMAGES.clinicLab, label: 'Home Lab Phlebotomy', role: 'Cold-Chain Blood Test', group: 'clinic' },
+  { id: 'g_physio', src: SAHULAT_IMAGES.physio, label: 'Elder & DPT Physio', role: 'Rehab & Mobility', group: 'clinic' },
+
+  // Beauticians & Aesthetics
+  { id: 'g_facial', src: SAHULAT_IMAGES.facial, label: 'Clinical Glow Facial', role: 'Female Aesthetician', group: 'beautician' },
+  { id: 'g_bridal', src: SAHULAT_IMAGES.beautyBridal, label: 'Bridal & Salon Suite', role: 'Makeup & Serum Ritual', group: 'beautician' },
+
+  // Plumbing, Geyser & RO
+  { id: 'g_plumb_sink', src: SAHULAT_IMAGES.plumb, label: 'Under-Sink Leak Fix', role: 'Master Plumber', group: 'plumbing' },
+  { id: 'g_plumb_valve', src: SAHULAT_IMAGES.plumbingRepair, label: 'Pipe & Sanitary Pro', role: 'Acoustic Leak Check', group: 'plumbing' },
+  { id: 'g_plumb_geyser', src: SAHULAT_IMAGES.plumbingGeyser, label: 'Geyser & RO Purifier', role: 'TDS & Pressure Test', group: 'plumbing' },
+
+  // Electrical, Solar & HVAC
+  { id: 'g_elec_main', src: SAHULAT_IMAGES.elec, label: 'HVAC & Breaker Pro', role: 'Electrical Engineer', group: 'electrical' },
+  { id: 'g_elec_ac', src: SAHULAT_IMAGES.electricalHvac, label: 'Inverter AC Diagnostics', role: 'Cooling & Load Audit', group: 'electrical' },
+  { id: 'g_elec_solar', src: SAHULAT_IMAGES.electricalSolar, label: 'Solar Hybrid & UPS', role: 'MPPT & DB Panel Care', group: 'electrical' },
+  { id: 'g_appliance', src: SAHULAT_IMAGES.appliance, label: 'Washer & Fridge Tech', role: 'Appliance Overhaul', group: 'electrical' },
+
+  // Cleaning & Sanitization
+  { id: 'g_clean_marble', src: SAHULAT_IMAGES.clean, label: '160°C Kitchen Steam', role: 'Surface Sanitizer', group: 'cleaning' },
+  { id: 'g_clean_deep', src: SAHULAT_IMAGES.deepSanitization, label: 'Home Deep Sanitize', role: 'Eco-Safe Protocol', group: 'cleaning' },
+  { id: 'g_clean_sofa', src: SAHULAT_IMAGES.cleaningSofa, label: 'Sofa & Upholstery Steam', role: 'Dry-Vapor Extract', group: 'cleaning' },
+
+  // Carpentry & Interior Painting
+  { id: 'g_carp_work', src: SAHULAT_IMAGES.carpenter, label: 'Workshop & Cabinetry', role: 'Master Carpenter', group: 'craft' },
+  { id: 'g_carp_lock', src: SAHULAT_IMAGES.carpentryCraft, label: 'Smart Locks & Joinery', role: 'Precision Woodwork', group: 'craft' },
+  { id: 'g_paint', src: SAHULAT_IMAGES.paint, label: 'Interior Wall Finish', role: 'Low-VOC Painters', group: 'craft' },
+];
 
 export function formatPKR(value: number): string {
   return `Rs ${Math.round(value).toLocaleString('en-US')}`;
 }
 
 export function getServiceImage(title: string, category: ServiceCategory, explicitUrl?: string): string {
-  if (explicitUrl) return explicitUrl;
   const lower = title.toLowerCase();
-  if (lower.includes('plumb') || lower.includes('geyser') || lower.includes('ro')) {
+
+  // Check exact multi-photo division matches first so every service & roster specialist gets its own photo
+  if (lower.includes('bridal') || lower.includes('makeup') || lower.includes('hair') || lower.includes('salon')) {
+    return SAHULAT_IMAGES.beautyBridal;
+  }
+  if (lower.includes('beaut') || lower.includes('facial') || lower.includes('aesthetic') || lower.includes('skin')) {
+    return SAHULAT_IMAGES.facial;
+  }
+  if (lower.includes('lab') || lower.includes('phlebot') || lower.includes('blood')) {
+    return SAHULAT_IMAGES.clinicLab;
+  }
+  if (lower.includes('physio') || lower.includes('elder') || lower.includes('rehab') || lower.includes('attendant')) {
+    return SAHULAT_IMAGES.physio;
+  }
+  if (lower.includes('doctor home') || lower.includes('pmdc') || lower.includes('gp')) {
+    return SAHULAT_IMAGES.doctorVitals;
+  }
+  if (lower.includes('post-op') || lower.includes('clinical nursing')) {
+    return SAHULAT_IMAGES.healthVisit;
+  }
+  if (lower.includes('nurs') || lower.includes('rn') || lower.includes('medical') || lower.includes('vitals')) {
+    return SAHULAT_IMAGES.doc;
+  }
+  if (lower.includes('geyser') || lower.includes('tankless') || lower.includes('overhaul')) {
+    return SAHULAT_IMAGES.plumbingGeyser;
+  }
+  if (lower.includes('acoustic leak') || lower.includes('leak tech') || lower.includes('sanitary')) {
+    return SAHULAT_IMAGES.plumbingRepair;
+  }
+  if (lower.includes('plumb') || lower.includes('ro') || lower.includes('water')) {
     return SAHULAT_IMAGES.plumb;
   }
-  if (lower.includes('electr') || lower.includes('hvac') || lower.includes('ac')) {
-    return SAHULAT_IMAGES.elec;
+  if (lower.includes('solar') || lower.includes('ups') || lower.includes('earthing')) {
+    return SAHULAT_IMAGES.electricalSolar;
   }
-  if (lower.includes('carpent') || lower.includes('lock') || lower.includes('cabinet')) {
-    return SAHULAT_IMAGES.carpenter;
+  if (lower.includes('inverter ac') || lower.includes('diagnostic') || lower.includes('hvac')) {
+    return SAHULAT_IMAGES.electricalHvac;
   }
   if (lower.includes('appliance') || lower.includes('washer') || lower.includes('fridge')) {
     return SAHULAT_IMAGES.appliance;
   }
-  if (lower.includes('physio') || lower.includes('elder')) {
-    return SAHULAT_IMAGES.physio;
+  if (lower.includes('electr')) {
+    return SAHULAT_IMAGES.elec;
   }
+  if (lower.includes('sofa') || lower.includes('carpet') || lower.includes('upholstery') || lower.includes('tank deep')) {
+    return SAHULAT_IMAGES.cleaningSofa;
+  }
+  if (lower.includes('pest') || lower.includes('termite')) {
+    return SAHULAT_IMAGES.deepSanitization;
+  }
+  if (lower.includes('clean') || lower.includes('sanitiz') || lower.includes('steam')) {
+    return SAHULAT_IMAGES.clean;
+  }
+  if (lower.includes('paint') || lower.includes('wall')) {
+    return SAHULAT_IMAGES.paint;
+  }
+  if (lower.includes('lock') || lower.includes('joinery')) {
+    return SAHULAT_IMAGES.carpentryCraft;
+  }
+  if (lower.includes('carpent') || lower.includes('cabinet') || lower.includes('wood')) {
+    return SAHULAT_IMAGES.carpenter;
+  }
+
+  if (explicitUrl && !explicitUrl.startsWith('/src/assets/images/')) return explicitUrl;
   if (category === 'Clinical Health') return SAHULAT_IMAGES.doc;
   if (category === 'Sanitization') return SAHULAT_IMAGES.clean;
-  return SAHULAT_IMAGES.room;
+  return SAHULAT_IMAGES.teamHero;
 }
 
 export function SvgDefs() {
@@ -65,8 +223,7 @@ export function SvgDefs() {
 }
 
 /**
- * Seamless Sahulat Crest + Brand Lockup using the transparent cropped crest
- * without heavy rectangular boxes.
+ * Seamless Sahulat Crest + Brand Lockup without heavy rectangular chrome.
  */
 export function Logo({
   onClick,
@@ -111,7 +268,11 @@ export function Logo({
         }`}
       />
       <div className="leading-none">
-        <span className={`font-display font-extrabold tracking-tight text-ink ${size === 'lg' ? 'text-2xl' : 'text-[22px]'}`}>
+        <span
+          className={`font-display font-extrabold tracking-tight text-ink whitespace-nowrap ${
+            size === 'lg' ? 'text-2xl' : 'text-[22px]'
+          }`}
+        >
           <span className="text-wine">S</span>ahulat
         </span>
       </div>
@@ -139,12 +300,19 @@ export function TradeIcon({
 }) {
   const lower = categoryOrTitle.toLowerCase();
   let key = 'shield';
-  if (lower.includes('electr') || lower.includes('hvac') || lower.includes('appliance')) key = 'electrician';
-  else if (lower.includes('plumb') || lower.includes('geyser')) key = 'plumber';
-  else if (lower.includes('clean') || lower.includes('sanitiz') || lower.includes('pest')) key = 'cleaning';
-  else if (lower.includes('carpent') || lower.includes('lock')) key = 'carpenter';
-  else if (lower.includes('nurs') || lower.includes('lab') || lower.includes('clinical')) key = 'gp';
-  else if (lower.includes('physio') || lower.includes('elder')) key = 'heart';
+  if (lower.includes('electr') || lower.includes('hvac') || lower.includes('appliance') || lower.includes('solar')) {
+    key = 'electrician';
+  } else if (lower.includes('plumb') || lower.includes('geyser') || lower.includes('ro')) {
+    key = 'plumber';
+  } else if (lower.includes('clean') || lower.includes('sanitiz') || lower.includes('pest') || lower.includes('beaut')) {
+    key = 'cleaning';
+  } else if (lower.includes('carpent') || lower.includes('lock') || lower.includes('paint')) {
+    key = 'carpenter';
+  } else if (lower.includes('nurs') || lower.includes('lab') || lower.includes('clinical') || lower.includes('doctor')) {
+    key = 'gp';
+  } else if (lower.includes('physio') || lower.includes('elder')) {
+    key = 'heart';
+  }
 
   return (
     <svg
@@ -173,10 +341,11 @@ export function CursorAndCurtain() {
 
 const THEME_BADGE_LABELS: Record<TradeTheme, string> = {
   cleaning: 'Brush & 160°C Steam Clean Active',
-  plumbing: 'Pressurized Pipe & Flow Check Active',
-  doctor: 'Live Clinical ECG & Vitals Mode Active',
-  electrical: 'Circuit Arc & HVAC Cooling Mode Active',
-  carpentry: 'Precision Craft & Laser Mode Active',
+  plumbing: 'Pressurized Pipe, Geyser & RO Check',
+  doctor: 'Live Clinical ECG & Licensed Care',
+  beauty: 'Certified Female Beautician & Glow Suite',
+  electrical: 'Circuit Arc, Solar & HVAC Diagnostics',
+  carpentry: 'Precision Joinery, Locks & Interiors',
   default: 'Verified Marketplace Platform',
 };
 
@@ -188,6 +357,7 @@ export function PageHero({
   theme = 'default',
   replayKey = 0,
   onReplay,
+  gallery,
 }: {
   title: string;
   sub: string;
@@ -196,8 +366,25 @@ export function PageHero({
   theme?: TradeTheme;
   replayKey?: number;
   onReplay?: () => void;
+  gallery?: Array<{ src: string; label: string; role?: string }>;
 }) {
   const rootRef = useRef<HTMLElement>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const previewThumbs = gallery?.length
+    ? gallery
+    : [
+        { src: img, label: 'Lead Specialist', role: 'Verified Pro' },
+        { src: SAHULAT_IMAGES.teamHero, label: 'Rapid Crew', role: '60m Arrival' },
+        { src: SAHULAT_IMAGES.doctorVitals, label: 'Clinical Care', role: 'PMDC & RN' },
+        { src: SAHULAT_IMAGES.beautyBridal, label: 'Beauticians', role: 'Home Salon' },
+      ];
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [img, title]);
+
+  const activeBackdrop = previewThumbs[activeIdx]?.src || img;
 
   useEffect(() => {
     const el = rootRef.current;
@@ -207,12 +394,12 @@ export function PageHero({
     const ctx = gsap.context(() => {
       gsap
         .timeline()
-        .fromTo('.pb', { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: 'power3.inOut' })
-        .from('.pw', { yPercent: 100, opacity: 0, duration: 0.7, ease: 'power3.out' }, 0.15)
-        .from('.ps', { y: 18, opacity: 0, duration: 0.6 }, '-=.35');
+        .fromTo('.pb', { scaleX: 0 }, { scaleX: 1, duration: 0.85, ease: 'power3.inOut' })
+        .from('.pw', { yPercent: 100, opacity: 0, duration: 0.65, ease: 'power3.out' }, 0.12)
+        .from('.ps', { y: 16, opacity: 0, duration: 0.55 }, '-=.32');
 
       gsap.to('.pimg', {
-        yPercent: 14,
+        yPercent: 12,
         ease: 'none',
         scrollTrigger: {
           trigger: el,
@@ -227,47 +414,147 @@ export function PageHero({
   }, [title, theme, replayKey]);
 
   return (
-    <section ref={rootRef} className="relative bg-ink text-cream overflow-hidden select-none">
-      <img alt="" className="pimg absolute inset-0 w-full h-[135%] object-cover opacity-55" src={img} />
-      <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/60 to-ink/25" />
+    <div className="px-3 sm:px-5 pt-2 pb-1">
+      <section
+        ref={rootRef}
+        className="relative max-w-7xl mx-auto rounded-[2rem] md:rounded-[2.5rem] bg-ink text-cream overflow-hidden select-none border border-white/15 shadow-[0_24px_60px_-14px_rgba(42,7,16,0.45)]"
+      >
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={activeBackdrop}
+            src={activeBackdrop}
+            alt=""
+            referrerPolicy="no-referrer"
+            initial={{ opacity: 0.25, scale: 1.04 }}
+            animate={{ opacity: 0.48, scale: 1 }}
+            exit={{ opacity: 0.2 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="pimg absolute inset-0 w-full h-[130%] object-cover pointer-events-none"
+          />
+        </AnimatePresence>
 
-      <TradeHeaderAnimation theme={theme} replayKey={replayKey} />
+        {/* Rich Multi-Layer Burgundy/Obsidian Split-Glass Scrim */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B0708]/95 via-[#2A0710]/82 to-[#0B0708]/55" />
+        <div className="glass-sweep absolute inset-0 pointer-events-none" />
 
-      <div className={`relative z-10 max-w-7xl mx-auto px-5 ${compact ? 'pt-10 pb-12' : 'pt-16 pb-20'}`}>
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <span className="glass-pill inline-flex items-center gap-1.5 text-cream text-[11px] font-bold tracking-wider uppercase px-3.5 py-1.5 rounded-full">
-            <Sparkles className="w-3.5 h-3.5 text-gold" />
-            {THEME_BADGE_LABELS[theme]}
-          </span>
-          {onReplay && (
-            <button
-              type="button"
-              onClick={onReplay}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-cream bg-wine/85 hover:bg-wine px-3.5 py-1.5 rounded-full transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Replay animation
-            </button>
+        {/* Live Trade Physics & Canvas Animation Stage */}
+        <TradeHeaderAnimation theme={theme} replayKey={replayKey} />
+
+        {/* Animated Split Glass Content + Floating Photo Gallery */}
+        <div
+          className={`relative z-10 max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 grid lg:grid-cols-12 gap-6 lg:gap-8 items-center ${
+            compact ? 'py-7 md:py-8' : 'py-9 md:py-11'
+          }`}
+        >
+          {/* Left Editorial Split Column */}
+          <div className="lg:col-span-6 space-y-3.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-cream/90 text-[11px] font-bold tracking-[0.14em] uppercase">
+                <Sparkles className="w-3.5 h-3.5 text-gold" />
+                <span>{THEME_BADGE_LABELS[theme]}</span>
+              </span>
+              {onReplay && (
+                <button
+                  type="button"
+                  onClick={onReplay}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-cream bg-wine/85 hover:bg-wine border border-white/20 px-3.5 py-1.5 rounded-full transition"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Replay animation</span>
+                </button>
+              )}
+            </div>
+
+            <div className="relative inline-block pb-1.5 max-w-full">
+              <div className="overflow-hidden">
+                <h1
+                  style={{ textWrap: 'balance' }}
+                  className={`pw font-display font-extrabold leading-[1.03] tracking-tight ${
+                    compact ? 'text-[clamp(2rem,4vw,3.1rem)]' : 'text-[clamp(2.35rem,4.7vw,3.9rem)]'
+                  }`}
+                >
+                  {title}
+                </h1>
+              </div>
+              <div className="pb mt-2.5 h-1.5 w-full rounded-full bg-gradient-to-r from-gold via-wine to-transparent origin-left" />
+            </div>
+
+            <p className="ps max-w-xl text-sm md:text-[15px] text-cream/85 font-medium leading-relaxed">
+              {sub}
+            </p>
+
+            {/* Quick Interactive Gallery Selector Labels on Mobile / Tablet */}
+            {previewThumbs.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-cream/75">
+                {previewThumbs.slice(0, 4).map((thumb, idx) => (
+                  <button
+                    key={`${thumb.label}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveIdx(idx)}
+                    className={`px-3 py-1.5 rounded-lg font-semibold transition whitespace-nowrap ${
+                      activeIdx === idx
+                        ? 'bg-cream text-ink shadow-md'
+                        : 'bg-white/10 hover:bg-white/20 text-cream border border-white/15'
+                    }`}
+                  >
+                    {thumb.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right Split Column: Animated Floating Glass Photo Gallery */}
+          {previewThumbs.length > 0 && (
+            <div className="lg:col-span-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 max-w-xl lg:ml-auto">
+                {previewThumbs.slice(0, 4).map((thumb, idx) => {
+                  const isActive = activeIdx === idx;
+                  const floatOffset = idx % 2 === 1 ? 'lg:translate-y-2.5' : 'lg:-translate-y-1';
+                  return (
+                    <motion.button
+                      key={`${thumb.label}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveIdx(idx)}
+                      initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{
+                        duration: 0.45,
+                        delay: 0.08 * idx,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      whileHover={{ y: -4, scale: 1.02 }}
+                      className={`group relative rounded-2xl overflow-hidden text-left border transition backdrop-blur-xl shadow-xl ${
+                        compact ? 'h-28 sm:h-32' : 'h-32 sm:h-36'
+                      } ${floatOffset} ${
+                        isActive
+                          ? 'border-gold ring-2 ring-gold/60 bg-ink/80'
+                          : 'border-white/20 bg-ink/60 hover:border-cream/55'
+                      }`}
+                    >
+                      <img
+                        src={thumb.src}
+                        alt={thumb.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0B0708]/92 via-[#0B0708]/25 to-transparent" />
+                      <div className="absolute bottom-2.5 left-3 right-3">
+                        <div className="text-[11px] font-bold text-cream leading-tight truncate">
+                          {thumb.label}
+                        </div>
+                        {thumb.role && (
+                          <div className="text-[10px] text-cream/70 truncate mt-0.5">{thumb.role}</div>
+                        )}
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
-
-        <div className="relative inline-block pb-2">
-          <div className="overflow-hidden">
-            <h1
-              className={`pw font-display font-extrabold leading-none tracking-tight ${
-                compact ? 'text-[clamp(2.2rem,5vw,3.5rem)]' : 'text-[clamp(2.9rem,8vw,5.6rem)]'
-              }`}
-            >
-              {title}
-            </h1>
-          </div>
-          <div className="pb mt-2 h-1.5 w-full rounded-full bg-gradient-to-r from-gold via-wine to-transparent origin-left" />
-        </div>
-
-        <p className="ps mt-4 max-w-xl text-base md:text-lg text-cream/85 font-medium leading-relaxed">
-          {sub}
-        </p>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import express, { type Request, type Response } from 'express';
-import { askSahulatConcierge, type ConciergeTurn } from './aiConcierge.js';
-import { db } from './db.js';
+import { askSahulatConcierge, type ConciergeTurn } from './aiConcierge';
+import { db } from './db';
 import {
   cleanEmail,
   cleanPositiveNumber,
@@ -15,17 +15,20 @@ import {
   toPublicUser,
   verifyPassword,
   type AuthenticatedRequest,
-} from './security.js';
+} from './security';
 import type {
   BookingRecord,
   BookingStatus,
+  MaintenanceReminder,
   PaymentMethod,
   PublicProvider,
+  ReviewRecord,
   ServiceCategory,
   ServiceItem,
+  ServicePassportRecord,
   UrgencyLevel,
   UserRecord,
-} from './types.js';
+} from './types';
 
 const URGENCY_MULTIPLIER: Record<UrgencyLevel, number> = {
   standard: 1,
@@ -33,6 +36,14 @@ const URGENCY_MULTIPLIER: Record<UrgencyLevel, number> = {
   emergency: 1.5,
 };
 
+const ADDON_PRICES: Record<string, { label: string; price: number }> = {
+  deep_inspection: { label: 'Diagnostic Report', price: 450 },
+  eco_consumables: { label: 'Eco Consumables Kit', price: 600 },
+  warranty_plus: { label: 'Extended 60-Day Cover', price: 500 },
+  same_day_kit: { label: 'Sterile Shield Kit', price: 350 },
+};
+
+const VALID_SLOTS = new Set(['09:00', '11:00', '13:00', '15:00', '17:00', '19:00']);
 const VALID_CATEGORIES = new Set<ServiceCategory>([
   'Home Care',
   'Clinical Health',
@@ -61,6 +72,26 @@ function generateReferenceCode(): string {
   return `SHL-${num}`;
 }
 
+function hashOtp(code: string): string {
+  return crypto.createHash('sha256').update(code).digest('hex');
+}
+
+function sanitizePhotoUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\/[^\s<>"{}|\\^`]+$/i.test(trimmed) && trimmed.length <= 500) {
+    return trimmed;
+  }
+  if (/^\/assets\/[a-zA-Z0-9/_.-]+\.(png|jpe?g|webp)$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed) && trimmed.length <= 350000) {
+    return trimmed;
+  }
+  return undefined;
+}
+
 function evaluateVoucher(
   codeRaw: unknown,
   subtotal: number,
@@ -86,18 +117,154 @@ function evaluateVoucher(
   return { discount: 0, error: 'Invalid promo code. Try SAHULAT10, FIRSTCARE, or CLEAN20.' };
 }
 
+function computeBookingPricing(
+  basePrice: number,
+  urgency: UrgencyLevel,
+  scopeUnitsRaw: unknown,
+  addonsRaw: unknown,
+  voucherCodeRaw: unknown,
+  category: ServiceCategory
+) {
+  const unitsNum = Number(scopeUnitsRaw);
+  const scopeUnits =
+    Number.isFinite(unitsNum) && unitsNum >= 1 ? Math.min(5, Math.round(unitsNum)) : 1;
+  // Base unit = 100%, each extra unit adds 65% of base price
+  const scopeCost =
+    scopeUnits === 1 ? basePrice : Math.round(basePrice * (1 + (scopeUnits - 1) * 0.65));
+
+  const validAddons: string[] = Array.isArray(addonsRaw)
+    ? Array.from(
+        new Set(
+          addonsRaw
+            .filter((k): k is string => typeof k === 'string' && Boolean(ADDON_PRICES[k]))
+            .slice(0, 4)
+        )
+      )
+    : [];
+  const addonsCost = validAddons.reduce((sum, key) => sum + (ADDON_PRICES[key]?.price || 0), 0);
+
+  const urgencyMultiplier = URGENCY_MULTIPLIER[urgency] || 1;
+  const urgencySurcharge = Math.round(scopeCost * (urgencyMultiplier - 1));
+  const subtotal = scopeCost + urgencySurcharge + addonsCost;
+
+  const voucher = evaluateVoucher(voucherCodeRaw, subtotal, category);
+  const discountAmount = voucher.discount;
+  const totalPrice = Math.max(200, subtotal - discountAmount);
+
+  return {
+    scopeUnits,
+    scopeCost,
+    addons: validAddons,
+    addonsCost,
+    urgencySurcharge,
+    subtotal,
+    voucherCode: voucher.code,
+    discountAmount,
+    totalPrice,
+    voucherError: voucher.error,
+  };
+}
+
+function buildRelevantMaintenanceReminder(booking: BookingRecord): MaintenanceReminder | null {
+  const title = booking.serviceTitle.toLowerCase();
+  const baseDate = new Date(booking.updatedAt || booking.createdAt || Date.now());
+
+  const makeDue = (days: number) =>
+    new Date(baseDate.getTime() + days * 86400000).toISOString().split('T')[0];
+
+  if (title.includes('electrical') || title.includes('ac') || title.includes('hvac')) {
+    return {
+      dueDate: makeDue(90),
+      title: '90-Day AC Filter & Breaker Load Check',
+      reason: 'Keeps inverter efficiency high and prevents peak summer overload.',
+      intervalDays: 90,
+    };
+  }
+  if (title.includes('plumb') || title.includes('geyser') || title.includes('ro')) {
+    return {
+      dueDate: makeDue(180),
+      title: '6-Month RO Cartridge & Geyser Valve Service',
+      reason: 'Prevents mineral scaling and keeps drinking water TDS within safe levels.',
+      intervalDays: 180,
+    };
+  }
+  if (booking.serviceCategory === 'Sanitization' || title.includes('clean') || title.includes('pest')) {
+    return {
+      dueDate: makeDue(120),
+      title: 'Quarterly Steam Sanitization & Surface Shield',
+      reason: 'Refreshes allergen and bacterial protection for upholstery and kitchens.',
+      intervalDays: 120,
+    };
+  }
+  if (title.includes('appliance') || title.includes('fridge') || title.includes('washer')) {
+    return {
+      dueDate: makeDue(180),
+      title: 'Semi-Annual Appliance Seal & Coil Service',
+      reason: 'Maintains compressor health and motor alignment.',
+      intervalDays: 180,
+    };
+  }
+  // Carpentry, painting, lab phlebotomy, and one-off clinical visits do not trigger unnecessary reminders.
+  return null;
+}
+
+async function ensurePassportForCompletedBooking(booking: BookingRecord): Promise<ServicePassportRecord> {
+  const workSummary =
+    booking.completionNotes?.trim() ||
+    (booking.checklistCompleted && booking.checklistCompleted.length > 0
+      ? `Verified completion: ${booking.checklistCompleted.join(' · ')}`
+      : `${booking.serviceTitle} completed cleanly with 4-digit customer PIN sign-off.`);
+
+  const record: ServicePassportRecord = {
+    id: `psp_${booking.id}`,
+    bookingId: booking.id,
+    referenceCode: booking.referenceCode,
+    customerId: booking.customerId,
+    customerName: booking.customerName,
+    providerId: booking.providerId,
+    providerName: booking.providerName || 'Sahulat Verified Specialist',
+    serviceId: booking.serviceId,
+    serviceTitle: booking.serviceTitle,
+    serviceCategory: booking.serviceCategory,
+    bookingDate: booking.scheduledDate,
+    completedAt: booking.updatedAt || new Date().toISOString(),
+    finalPrice: booking.totalPrice,
+    workSummary,
+    checklistCompleted: booking.checklistCompleted,
+    beforePhotoUrl: booking.beforePhotoUrl,
+    afterPhotoUrl: booking.afterPhotoUrl,
+    isEmergency: Boolean(booking.isEmergency || booking.urgency === 'emergency'),
+    maintenanceReminder: buildRelevantMaintenanceReminder(booking),
+    createdAt: new Date().toISOString(),
+  };
+
+  return db.upsertPassportRecord(record);
+}
+
 export function createApiRouter() {
   const router = express.Router();
   const requireAuth = createAuthMiddleware((id) => db.findUserById(id));
 
-  // ---- Health ----
+  // ---- Health & Public Config ----
   router.get('/health', async (_req: Request, res: Response) => {
     await db.init();
+    const err = db.getConnectionError();
     res.json({
       ok: true,
       storage: db.getStorageMode(),
+      storageError: err || undefined,
+      atlasGuidance: err
+        ? 'Check MongoDB Atlas Database Access credentials, URL-encode special password characters in MONGO_URI, and allow 0.0.0.0/0 under Atlas Network Access.'
+        : undefined,
       realtime: 'http-polling',
       timestamp: new Date().toISOString(),
+    });
+  });
+
+  router.get('/config/public', (_req: Request, res: Response) => {
+    const rawNumber = (process.env.WHATSAPP_NUMBER || '923001234567').replace(/\D/g, '');
+    res.json({
+      whatsappNumber: rawNumber || '923001234567',
     });
   });
 
@@ -114,13 +281,71 @@ export function createApiRouter() {
     return res.download(zipPath, 'sahulat-fullstack.zip');
   });
 
-  // ---- Auth Bootstrap & Setup ----
+  // ---- Auth Bootstrap, Demo OTP & Setup ----
   router.get('/auth/bootstrap-status', async (_req: Request, res: Response) => {
     const adminCount = await db.countAdmins();
     const envPasscodeActive = Boolean(process.env.ADMIN_PASSCODE?.trim());
     res.json({
       needsAdminSetup: adminCount === 0 && !envPasscodeActive,
       envPasscodeActive,
+    });
+  });
+
+  router.post('/auth/demo-otp/request', async (req: Request, res: Response) => {
+    const email = cleanEmail(req.body?.email);
+    const purpose = req.body?.purpose === 'register' ? 'register' : 'login';
+    if (!email) {
+      return res.status(400).json({ error: 'Enter a valid email address first to generate a Demo OTP.' });
+    }
+
+    const demoCode = String(crypto.randomInt(100000, 1000000));
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+    const challengeId = `otp_${crypto.randomUUID()}`;
+
+    await db.createOtpChallenge({
+      id: challengeId,
+      email,
+      purpose,
+      codeHash: hashOtp(demoCode),
+      expiresAt,
+      verified: false,
+      createdAt: now.toISOString(),
+    });
+
+    return res.status(201).json({
+      challengeId,
+      demoCode,
+      expiresAt,
+      isDemo: true,
+      notice: 'Demo verification only — no SMS or email was sent.',
+    });
+  });
+
+  router.post('/auth/demo-otp/verify', async (req: Request, res: Response) => {
+    const challengeId = cleanString(req.body?.challengeId, 80);
+    const code = cleanString(req.body?.code, 10);
+    if (!challengeId || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Enter the 6-digit Demo OTP code.' });
+    }
+
+    const challenge = await db.findOtpChallenge(challengeId);
+    if (!challenge) {
+      return res.status(404).json({ error: 'Demo OTP challenge not found. Request a new code.' });
+    }
+    if (new Date(challenge.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Demo OTP expired. Please generate a fresh code.' });
+    }
+    if (hashOtp(code) !== challenge.codeHash) {
+      return res.status(400).json({ error: 'Incorrect 6-digit Demo OTP code.' });
+    }
+
+    await db.markOtpVerified(challenge.id);
+    return res.json({
+      ok: true,
+      verified: true,
+      isDemo: true,
+      notice: 'Demo OTP verified.',
     });
   });
 
@@ -215,6 +440,24 @@ export function createApiRouter() {
     const duplicate = await db.findUserByEmail(email);
     if (duplicate) {
       return res.status(409).json({ error: 'An account with this email is already registered.' });
+    }
+
+    const otpChallengeId = cleanString(req.body?.otpChallengeId, 80);
+    const demoOtp = cleanString(req.body?.demoOtp, 10);
+    if (otpChallengeId) {
+      const challenge = await db.findOtpChallenge(otpChallengeId);
+      if (!challenge || challenge.email !== email) {
+        return res.status(400).json({ error: 'Invalid Demo OTP session for this email.' });
+      }
+      if (new Date(challenge.expiresAt).getTime() < Date.now()) {
+        return res.status(400).json({ error: 'Demo OTP expired. Request a new 6-digit code.' });
+      }
+      if (!challenge.verified && hashOtp(demoOtp) !== challenge.codeHash) {
+        return res.status(400).json({ error: 'Enter the matching 6-digit Demo OTP code.' });
+      }
+      if (!challenge.verified) {
+        await db.markOtpVerified(challenge.id);
+      }
     }
 
     const now = new Date().toISOString();
@@ -317,6 +560,24 @@ export function createApiRouter() {
       return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
     }
 
+    const otpChallengeId = cleanString(req.body?.otpChallengeId, 80);
+    const demoOtp = cleanString(req.body?.demoOtp, 10);
+    if (otpChallengeId) {
+      const challenge = await db.findOtpChallenge(otpChallengeId);
+      if (!challenge || challenge.email !== email) {
+        return res.status(400).json({ error: 'Invalid Demo OTP session for this email.' });
+      }
+      if (new Date(challenge.expiresAt).getTime() < Date.now()) {
+        return res.status(400).json({ error: 'Demo OTP expired. Request a new 6-digit code.' });
+      }
+      if (!challenge.verified && hashOtp(demoOtp) !== challenge.codeHash) {
+        return res.status(400).json({ error: 'Enter the matching 6-digit Demo OTP code.' });
+      }
+      if (!challenge.verified) {
+        await db.markOtpVerified(challenge.id);
+      }
+    }
+
     const token = signAuthToken(user.id, user.role);
     return res.json({ token, user: toPublicUser(user) });
   });
@@ -374,15 +635,22 @@ export function createApiRouter() {
     if (!service || !service.active || !VALID_URGENCY.has(urgency)) {
       return res.status(404).json({ error: 'Service not found.' });
     }
-    const subtotal = Math.round(service.basePrice * URGENCY_MULTIPLIER[urgency]);
-    const result = evaluateVoucher(code, subtotal, service.category);
-    if (result.error) {
-      return res.status(400).json({ error: result.error });
+    const breakdown = computeBookingPricing(
+      service.basePrice,
+      urgency,
+      req.body?.scopeUnits,
+      req.body?.addons,
+      code,
+      service.category
+    );
+    if (breakdown.voucherError) {
+      return res.status(400).json({ error: breakdown.voucherError });
     }
     return res.json({
-      code: result.code,
-      discountAmount: result.discount,
-      finalPrice: Math.max(200, subtotal - result.discount),
+      code: breakdown.voucherCode,
+      discountAmount: breakdown.discountAmount,
+      finalPrice: breakdown.totalPrice,
+      breakdown,
     });
   });
 
@@ -419,7 +687,7 @@ export function createApiRouter() {
 
     const approvedProviders: PublicProvider[] = providers
       .filter((p) => p.approvalStatus === 'approved')
-      .map((p) => {
+      .map((p, idx) => {
         const myJobs = bookings.filter((b) => b.providerId === p.id && b.status === 'completed');
         const rated = myJobs.filter((b) => typeof b.rating === 'number');
         const avg =
@@ -427,10 +695,16 @@ export function createApiRouter() {
             ? Math.round((rated.reduce((s, b) => s + (b.rating || 5), 0) / rated.length) * 10) / 10
             : 4.9;
         const spec = p.specialty || 'Home & Clinical Care';
+        const lowerSpec = spec.toLowerCase();
         const matchedPrice =
           Array.from(servicePriceMap.entries()).find(([title]) =>
-            title.includes(spec.toLowerCase().split(' ')[0])
+            lowerSpec
+              .split(/[\s,&/()-]+/)
+              .filter((w) => w.length >= 3)
+              .some((kw) => title.includes(kw))
           )?.[1] || 2200;
+
+        const baseRosterJobs = p.id.startsWith('pro_roster_') ? 48 + ((idx * 17) % 95) : 0;
 
         return {
           id: p.id,
@@ -439,9 +713,9 @@ export function createApiRouter() {
           city: p.city || 'Karachi',
           approvalStatus: p.approvalStatus,
           rating: avg,
-          jobsCompleted: myJobs.length,
+          jobsCompleted: myJobs.length + baseRosterJobs,
           basePrice: matchedPrice,
-          experienceYears: 4,
+          experienceYears: p.id.startsWith('pro_roster_') ? 4 + (idx % 6) : 4,
           available: p.available !== false,
         };
       });
@@ -449,10 +723,16 @@ export function createApiRouter() {
     return res.json({ providers: approvedProviders });
   });
 
-  // ---- Services ----
+  // ---- Services & Reviews ----
   router.get('/services', async (_req: AuthenticatedRequest, res: Response) => {
     const services = await db.listServices(false);
     return res.json({ services });
+  });
+
+  router.get('/services/:id/reviews', async (req: Request, res: Response) => {
+    const serviceId = cleanString(req.params.id, 64);
+    const reviews = await db.listReviewsByService(serviceId);
+    return res.json({ reviews });
   });
 
   router.get(
@@ -487,10 +767,10 @@ export function createApiRouter() {
 
       const defaultImg =
         category === 'Clinical Health'
-          ? '/src/assets/images/service_health_visit_1796539763650.jpg'
+          ? '/assets/aistudio/image_6d4e0aff.png'
           : category === 'Sanitization'
-            ? '/src/assets/images/service_deep_sanitization_1796539764001.jpg'
-            : '/src/assets/images/service_electrical_hvac_1796539763164.jpg';
+            ? '/assets/aistudio/image_9fe281c5.png'
+            : '/assets/aistudio/image_d31ca918.png';
 
       const newService: ServiceItem = {
         id: `svc_${crypto.randomUUID().slice(0, 8)}`,
@@ -766,9 +1046,11 @@ export function createApiRouter() {
         serviceCategory: match.serviceCategory,
         city: match.city,
         urgency: match.urgency,
+        isEmergency: Boolean(match.isEmergency || match.urgency === 'emergency'),
         status: match.status,
         scheduledDate: match.scheduledDate,
         scheduledSlot: match.scheduledSlot,
+        rescheduledAt: match.rescheduledAt,
         updatedAt: match.updatedAt,
         providerAssigned: Boolean(match.providerId),
         providerFirstName: match.providerName ? match.providerName.split(' ')[0] : undefined,
@@ -819,7 +1101,10 @@ export function createApiRouter() {
     async (req: AuthenticatedRequest, res: Response) => {
       const user = req.authUser!;
       const serviceId = cleanString(req.body?.serviceId, 64);
-      const urgency = req.body?.urgency as UrgencyLevel;
+      const isEmergencyReq = Boolean(req.body?.isEmergency);
+      const urgency: UrgencyLevel = isEmergencyReq
+        ? 'emergency'
+        : (req.body?.urgency as UrgencyLevel);
       const payMethodRaw = (req.body?.payMethod || 'cash') as PaymentMethod;
       const scheduledDate = cleanString(req.body?.scheduledDate, 30);
       const scheduledSlot = cleanString(req.body?.scheduledSlot, 40);
@@ -845,13 +1130,21 @@ export function createApiRouter() {
         return res.status(404).json({ error: 'Selected service is currently unavailable.' });
       }
 
-      const subtotal = Math.round(service.basePrice * URGENCY_MULTIPLIER[urgency]);
-      const voucher = evaluateVoucher(req.body?.voucherCode, subtotal, service.category);
-      if (voucher.error) {
-        return res.status(400).json({ error: voucher.error });
+      const pricing = computeBookingPricing(
+        service.basePrice,
+        urgency,
+        req.body?.scopeUnits,
+        req.body?.addons,
+        req.body?.voucherCode,
+        service.category
+      );
+      if (pricing.voucherError) {
+        return res.status(400).json({ error: pricing.voucherError });
       }
-      const discountAmount = voucher.discount;
-      const totalPrice = Math.max(200, subtotal - discountAmount);
+
+      const isEmergency = urgency === 'emergency' || isEmergencyReq;
+      const discountAmount = pricing.discountAmount;
+      const totalPrice = pricing.totalPrice;
       const now = new Date().toISOString();
       const refCode = generateReferenceCode();
 
@@ -884,6 +1177,9 @@ export function createApiRouter() {
         customerName: user.name,
         status: 'pending',
         urgency,
+        isEmergency,
+        scopeUnits: pricing.scopeUnits,
+        addons: pricing.addons,
         payMethod: payMethodRaw,
         scheduledDate,
         scheduledSlot,
@@ -891,7 +1187,7 @@ export function createApiRouter() {
         city,
         notes,
         totalPrice,
-        voucherCode: voucher.code,
+        voucherCode: pricing.voucherCode,
         discountAmount: discountAmount > 0 ? discountAmount : undefined,
         verificationPin: generatePin(),
         createdAt: now,
@@ -904,10 +1200,10 @@ export function createApiRouter() {
         actorId: user.id,
         actorName: user.name,
         actorRole: 'customer',
-        action: 'BOOKING_CREATED',
+        action: isEmergency ? 'EMERGENCY_BOOKING_CREATED' : 'BOOKING_CREATED',
         targetType: 'booking',
         targetId: booking.id,
-        details: `${booking.referenceCode} created for ${service.title} via ${payMethodRaw} (PKR ${totalPrice})`,
+        details: `${booking.referenceCode} created for ${service.title} via ${payMethodRaw} (PKR ${totalPrice})${isEmergency ? ' [EMERGENCY 60M]' : ''}`,
         createdAt: now,
       });
 
@@ -915,7 +1211,7 @@ export function createApiRouter() {
         id: `ntf_${crypto.randomUUID()}`,
         targetRole: 'customer',
         targetUserId: user.id,
-        message: `Booking ${booking.referenceCode} (${service.title}) placed. Your Verification PIN is ${booking.verificationPin}.`,
+        message: `${isEmergency ? '[EMERGENCY] ' : ''}Booking ${booking.referenceCode} (${service.title}) placed. Your Verification PIN is ${booking.verificationPin}.`,
         read: false,
         createdAt: now,
       });
@@ -923,12 +1219,87 @@ export function createApiRouter() {
       await db.addNotification({
         id: `ntf_${crypto.randomUUID()}`,
         targetRole: 'provider',
-        message: `New open dispatch ${booking.referenceCode} in ${city}: ${service.title} (${urgency}).`,
+        message: `${isEmergency ? '🚨 EMERGENCY 60m Dispatch ' : 'New open dispatch '}${booking.referenceCode} in ${city}: ${service.title}.`,
         read: false,
         createdAt: now,
       });
 
       return res.status(201).json({ booking, walletBalance: updatedBalance });
+    }
+  );
+
+  router.patch(
+    '/bookings/:id/reschedule',
+    requireAuth,
+    requireRole('customer'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const user = req.authUser!;
+      const bookingId = cleanString(req.params.id, 64);
+      const scheduledDate = cleanString(req.body?.scheduledDate, 20);
+      const scheduledSlot = cleanString(req.body?.scheduledSlot, 20);
+      const reason = cleanString(req.body?.reason, 180);
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate)) {
+        return res.status(400).json({ error: 'Select a valid reschedule date (YYYY-MM-DD).' });
+      }
+      if (!VALID_SLOTS.has(scheduledSlot)) {
+        return res.status(400).json({ error: 'Select a valid time slot.' });
+      }
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (scheduledDate < todayStr) {
+        return res.status(400).json({ error: 'Cannot reschedule a booking to a past date.' });
+      }
+
+      const booking = await db.findBookingById(bookingId);
+      if (!booking) {
+        return res.status(404).json({ error: 'Booking not found.' });
+      }
+      if (booking.customerId !== user.id) {
+        return res.status(403).json({ error: 'You can only reschedule your own bookings.' });
+      }
+      if (booking.status !== 'pending' && booking.status !== 'confirmed') {
+        return res.status(400).json({
+          error: 'Only Pending or Confirmed bookings can be rescheduled.',
+        });
+      }
+      if (booking.scheduledDate === scheduledDate && booking.scheduledSlot === scheduledSlot) {
+        return res.status(400).json({ error: 'Please pick a different date or time slot.' });
+      }
+
+      const now = new Date().toISOString();
+      const updated = await db.updateBooking(booking.id, {
+        scheduledDate,
+        scheduledSlot,
+        rescheduledAt: now,
+        rescheduleCount: (booking.rescheduleCount || 0) + 1,
+        rescheduleReason: reason || undefined,
+        updatedAt: now,
+      });
+
+      await db.addAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: 'customer',
+        action: 'BOOKING_RESCHEDULED',
+        targetType: 'booking',
+        targetId: booking.id,
+        details: `${booking.referenceCode} rescheduled to ${scheduledDate} at ${scheduledSlot}`,
+        createdAt: now,
+      });
+
+      if (booking.providerId) {
+        await db.addNotification({
+          id: `ntf_${crypto.randomUUID()}`,
+          targetRole: 'provider',
+          targetUserId: booking.providerId,
+          message: `Booking ${booking.referenceCode} rescheduled by customer to ${scheduledDate} at ${scheduledSlot}.`,
+          read: false,
+          createdAt: now,
+        });
+      }
+
+      return res.json({ booking: updated });
     }
   );
 
@@ -1076,6 +1447,12 @@ export function createApiRouter() {
       if (completionNotes) {
         patch.completionNotes = completionNotes;
       }
+      if (nextStatus === 'completed') {
+        const beforePhoto = sanitizePhotoUrl(req.body?.beforePhotoUrl);
+        const afterPhoto = sanitizePhotoUrl(req.body?.afterPhotoUrl);
+        if (beforePhoto) patch.beforePhotoUrl = beforePhoto;
+        if (afterPhoto) patch.afterPhotoUrl = afterPhoto;
+      }
       if (nextStatus === 'completed' && Array.isArray(req.body?.checklistCompleted)) {
         patch.checklistCompleted = req.body.checklistCompleted
           .map((item: unknown) => cleanString(item, 100))
@@ -1084,6 +1461,10 @@ export function createApiRouter() {
       }
 
       const updated = await db.updateBooking(booking.id, patch);
+      if (updated && nextStatus === 'completed') {
+        await ensurePassportForCompletedBooking(updated);
+      }
+
       await db.addAuditLog({
         id: `aud_${crypto.randomUUID()}`,
         actorId: user.id,
@@ -1100,7 +1481,10 @@ export function createApiRouter() {
         id: `ntf_${crypto.randomUUID()}`,
         targetRole: 'customer',
         targetUserId: booking.customerId,
-        message: `Booking ${booking.referenceCode} is now ${nextStatus.replace('_', ' ')}.`,
+        message:
+          nextStatus === 'completed'
+            ? `Booking ${booking.referenceCode} is Completed & saved to your Sahulat Service Passport.`
+            : `Booking ${booking.referenceCode} is now ${nextStatus.replace('_', ' ')}.`,
         read: false,
         createdAt: now,
       });
@@ -1135,6 +1519,10 @@ export function createApiRouter() {
         }
       }
       const updated = await db.updateBooking(booking.id, patch);
+      if (updated && updated.status === 'completed') {
+        await ensurePassportForCompletedBooking(updated);
+      }
+
       await db.addAuditLog({
         id: `aud_${crypto.randomUUID()}`,
         actorId: user.id,
@@ -1181,11 +1569,27 @@ export function createApiRouter() {
       }
 
       const roundedRating = Math.round(rating);
+      const now = new Date().toISOString();
       const updated = await db.updateBooking(booking.id, {
         rating: roundedRating,
-        reviewComment: comment,
-        updatedAt: new Date().toISOString(),
+        reviewComment: comment || 'Verified Sahulat service visit.',
+        updatedAt: now,
       });
+
+      const reviewRecord: ReviewRecord = {
+        id: `rev_${crypto.randomUUID()}`,
+        bookingId: booking.id,
+        serviceId: booking.serviceId,
+        serviceTitle: booking.serviceTitle,
+        customerId: user.id,
+        customerName: user.name,
+        providerId: booking.providerId,
+        providerName: booking.providerName,
+        rating: roundedRating,
+        comment: comment || 'Verified Sahulat service visit.',
+        createdAt: now,
+      };
+      await db.createReview(reviewRecord);
 
       const service = await db.findServiceById(booking.serviceId);
       if (service) {
@@ -1194,9 +1598,84 @@ export function createApiRouter() {
         await db.updateService(service.id, { rating: nextAvg, reviewCount: nextCount });
       }
 
-      return res.json({ booking: updated });
+      await db.addAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: 'customer',
+        action: 'REVIEW_SUBMITTED',
+        targetType: 'review',
+        targetId: reviewRecord.id,
+        details: `${booking.referenceCode} rated ${roundedRating}/5 stars`,
+        createdAt: now,
+      });
+
+      return res.json({ booking: updated, review: reviewRecord });
     }
   );
+
+  // ---- Sahulat Service Passport (Unique Feature) ----
+  router.get('/passport', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const user = req.authUser!;
+    const allBookings = await db.listBookings();
+
+    // Ensure completed bookings automatically have passport records persisted
+    const scopedCompleted = allBookings.filter((b) => {
+      if (b.status !== 'completed') return false;
+      if (user.role === 'admin') return true;
+      if (user.role === 'customer') return b.customerId === user.id;
+      return b.providerId === user.id;
+    });
+
+    for (const completedBooking of scopedCompleted) {
+      await ensurePassportForCompletedBooking(completedBooking);
+    }
+
+    const records =
+      user.role === 'admin'
+        ? await db.listAllPassports()
+        : user.role === 'provider'
+          ? await db.listPassportsForProvider(user.id)
+          : await db.listPassportsForCustomer(user.id);
+
+    return res.json({ records });
+  });
+
+  router.patch('/passport/:id/photos', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const user = req.authUser!;
+    const passportId = cleanString(req.params.id, 80);
+    const existing = await db.findPassportById(passportId);
+    if (!existing) {
+      return res.status(404).json({ error: 'Service Passport record not found.' });
+    }
+
+    const allowed =
+      user.role === 'admin' ||
+      existing.customerId === user.id ||
+      existing.providerId === user.id;
+    if (!allowed) {
+      return res.status(403).json({ error: 'Access denied to this Service Passport record.' });
+    }
+
+    const beforePhotoUrl =
+      req.body?.beforePhotoUrl !== undefined
+        ? sanitizePhotoUrl(req.body.beforePhotoUrl)
+        : existing.beforePhotoUrl;
+    const afterPhotoUrl =
+      req.body?.afterPhotoUrl !== undefined
+        ? sanitizePhotoUrl(req.body.afterPhotoUrl)
+        : existing.afterPhotoUrl;
+
+    if (req.body?.beforePhotoUrl && !beforePhotoUrl) {
+      return res.status(400).json({ error: 'Invalid Before Photo URL or image format.' });
+    }
+    if (req.body?.afterPhotoUrl && !afterPhotoUrl) {
+      return res.status(400).json({ error: 'Invalid After Photo URL or image format.' });
+    }
+
+    const updated = await db.updatePassportPhotos(existing.id, { beforePhotoUrl, afterPhotoUrl });
+    return res.json({ record: updated });
+  });
 
   // ---- Admin Governance ----
   router.get(
@@ -1571,5 +2050,3 @@ export function createApiRouter() {
 
   return router;
 }
-
-

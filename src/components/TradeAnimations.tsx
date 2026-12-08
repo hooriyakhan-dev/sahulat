@@ -6,12 +6,23 @@ export type TradeTheme =
   | 'cleaning'
   | 'plumbing'
   | 'doctor'
+  | 'beauty'
   | 'electrical'
   | 'carpentry'
   | 'default';
 
 export function resolveTradeTheme(categoryOrQuery: string): TradeTheme {
   const lower = categoryOrQuery.toLowerCase();
+  if (
+    lower.includes('beaut') ||
+    lower.includes('facial') ||
+    lower.includes('aesthetic') ||
+    lower.includes('salon') ||
+    lower.includes('skin') ||
+    lower.includes('spa')
+  ) {
+    return 'beauty';
+  }
   if (lower.includes('clean') || lower.includes('sanitiz') || lower.includes('pest')) {
     return 'cleaning';
   }
@@ -230,7 +241,7 @@ export function TradeHeaderAnimation({
           duration: 1.05,
           ease: 'power1.inOut',
         });
-      } else if (theme === 'doctor') {
+      } else if (theme === 'doctor' || theme === 'beauty') {
         gsap.fromTo(
           '.doc-ring',
           { scale: 0.65, opacity: 0.9 },
@@ -352,42 +363,50 @@ export function TradeHeaderAnimation({
         </>
       )}
 
-      {theme === 'doctor' && (
+      {(theme === 'doctor' || theme === 'beauty') && (
         <>
-          <svg
-            viewBox="0 0 800 120"
-            preserveAspectRatio="none"
-            className="absolute inset-x-0 bottom-3 w-full h-28 opacity-75"
-            fill="none"
-          >
-            <path
-              d="M0 70 L160 70 L190 70 L205 50 L220 90 L238 15 L256 105 L272 70 L360 70 L460 70 L485 70 L500 50 L515 90 L533 18 L550 102 L568 70 L800 70"
-              stroke="#C23A52"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="animate-ecg"
-            />
-            <path
-              d="M0 70 L160 70 L190 70 L205 50 L220 90 L238 15 L256 105 L272 70 L360 70 L460 70 L485 70 L500 50 L515 90 L533 18 L550 102 L568 70 L800 70"
-              stroke="#FAF7F1"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="animate-ecg"
-              opacity="0.85"
-            />
-          </svg>
+          {theme === 'doctor' ? (
+            <svg
+              viewBox="0 0 800 120"
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 bottom-3 w-full h-28 opacity-75"
+              fill="none"
+            >
+              <path
+                d="M0 70 L160 70 L190 70 L205 50 L220 90 L238 15 L256 105 L272 70 L360 70 L460 70 L485 70 L500 50 L515 90 L533 18 L550 102 L568 70 L800 70"
+                stroke="#C23A52"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="animate-ecg"
+              />
+              <path
+                d="M0 70 L160 70 L190 70 L205 50 L220 90 L238 15 L256 105 L272 70 L360 70 L460 70 L485 70 L500 50 L515 90 L533 18 L550 102 L568 70 L800 70"
+                stroke="#FAF7F1"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="animate-ecg"
+                opacity="0.85"
+              />
+            </svg>
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-tr from-gold/15 via-transparent to-cream/10" />
+          )}
           <div className="hidden md:flex items-center gap-4 absolute right-10 top-1/2 -translate-y-1/2">
             <span className="glass-pill text-cream text-[11px] font-mono font-bold px-3 py-1 rounded-full">
-              74 BPM · Licensed RN
+              {theme === 'beauty' ? 'Certified Aesthetician' : '74 BPM · Licensed RN'}
             </span>
             <div className="relative grid place-items-center w-24 h-24">
               <span className="doc-ring absolute inset-0 rounded-full border-2 border-gold" />
               <span className="doc-ring absolute inset-0 rounded-full border-2 border-cream/55" />
-              <svg viewBox="0 0 24 24" className="w-9 h-9 fill-gold">
-                <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
-              </svg>
+              {theme === 'beauty' ? (
+                <Sparkles className="w-8 h-8 text-gold" />
+              ) : (
+                <svg viewBox="0 0 24 24" className="w-9 h-9 fill-gold">
+                  <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
+                </svg>
+              )}
             </div>
           </div>
         </>
@@ -477,7 +496,7 @@ export function InteractiveCleanWidget() {
 
       <div className="relative h-52 rounded-2xl overflow-hidden bg-ink select-none border border-ink/10">
         <img
-          src="/src/assets/images/service_deep_sanitization_1796539764001.jpg"
+          src="/assets/aistudio/image_9fe281c5.png"
           alt="Spotless sanitized room"
           className="w-full h-full object-cover"
         />

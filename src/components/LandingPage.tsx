@@ -3,11 +3,13 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   Clock,
   Copy,
   Droplets,
+  FileCheck2,
   Hammer,
   HeartPulse,
   Package,
@@ -21,7 +23,12 @@ import {
   Zap,
 } from 'lucide-react';
 import type { PublicRoute } from './Header';
-import { SAHULAT_CREST_PATH, SAHULAT_IMAGES } from './SahulatDefs';
+import {
+  SAHULAT_CREST_PATH,
+  SAHULAT_GALLERY_CATALOG,
+  SAHULAT_IMAGES,
+  type SahulatDivisionGroup,
+} from './SahulatDefs';
 import { TradeHeaderAnimation, type TradeTheme } from './TradeAnimations';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -37,30 +44,65 @@ const SHOWCASE_CARDS = [
   {
     num: '02',
     title: 'Master Plumber & RO',
-    desc: 'Acoustic leak checks, geysers, and RO water filtration sorted fast.',
-    img: SAHULAT_IMAGES.plumb,
+    desc: 'Acoustic leak checks, instant/storage geysers, and 5-stage RO water filtration.',
+    img: SAHULAT_IMAGES.plumbingGeyser,
     route: 'plumbing' as PublicRoute,
   },
   {
     num: '03',
-    title: 'Clinical Nursing & GP',
-    desc: 'Licensed RNs & physicians for vitals, wound dressing, IV care, and home labs.',
-    img: SAHULAT_IMAGES.doc,
+    title: 'PMDC Doctor & Clinical RN',
+    desc: 'Licensed doctors & nurses for vitals, wound dressing, IV care, and lab phlebotomy.',
+    img: SAHULAT_IMAGES.doctorVitals,
     route: 'clinical' as PublicRoute,
   },
   {
     num: '04',
-    title: 'Electrician & HVAC',
-    desc: 'Wiring, UPS load balancing, and inverter AC tune-ups fixed safely.',
-    img: SAHULAT_IMAGES.elec,
-    route: 'services' as PublicRoute,
+    title: 'Solar, HVAC & Electrical',
+    desc: 'Breaker audits, hybrid solar UPS setup, and inverter AC cooling tune-ups.',
+    img: SAHULAT_IMAGES.electricalSolar,
+    route: 'packages' as PublicRoute,
   },
   {
     num: '05',
     title: 'Carpentry & Smart Locks',
-    desc: 'Smart door locks, cabinetry, appliance repair, and elder physiotherapy.',
-    img: SAHULAT_IMAGES.carpenter,
+    desc: 'Smart door locks, precision cabinetry joinery, appliance overhaul & repair.',
+    img: SAHULAT_IMAGES.carpentryCraft,
     route: 'services' as PublicRoute,
+  },
+  {
+    num: '06',
+    title: 'Interior Wall Painting',
+    desc: 'Low-VOC weather-shield interior coats, crisp drop sheets, and feature walls.',
+    img: SAHULAT_IMAGES.paint,
+    route: 'services' as PublicRoute,
+  },
+  {
+    num: '07',
+    title: 'Beautician & Bridal Salon',
+    desc: 'Female aestheticians bringing clinical glow facials & bridal salon prep to your home.',
+    img: SAHULAT_IMAGES.beautyBridal,
+    route: 'clinical' as PublicRoute,
+  },
+  {
+    num: '08',
+    title: 'Sofa & Upholstery Steam',
+    desc: 'Deep injection-extraction cleaning for sofas, mattresses, carpets & water tanks.',
+    img: SAHULAT_IMAGES.cleaningSofa,
+    route: 'cleaning' as PublicRoute,
+  },
+  {
+    num: '09',
+    title: 'Home Lab & Elder Physio',
+    desc: 'Fasting morning blood draws and DPT orthopedic physiotherapy for seniors.',
+    img: SAHULAT_IMAGES.clinicLab,
+    route: 'clinical' as PublicRoute,
+  },
+  {
+    num: '10',
+    title: 'Family Home Care',
+    desc: 'Trusted family-first technicians and home clinicians for everyday peace of mind.',
+    img: SAHULAT_IMAGES.family,
+    route: 'providers' as PublicRoute,
   },
 ];
 
@@ -94,6 +136,16 @@ const TRADE_DEMOS = [
     title: 'In-Home Clinical Nursing & Vitals',
     subtitle: 'Continuous live ECG waveform, licensed RN visits, and FIRSTCARE Rs 300 promo savings.',
     img: SAHULAT_IMAGES.doc,
+  },
+  {
+    theme: 'beauty' as TradeTheme,
+    route: 'clinical' as PublicRoute,
+    Icon: Sparkles,
+    label: 'Beautician',
+    eta: 'Certified Aesthetic',
+    title: 'At-Home Beautician & Clinical Facial',
+    subtitle: 'Female certified aestheticians bringing sterilized hydration facials & glow care home.',
+    img: SAHULAT_IMAGES.facial,
   },
   {
     theme: 'electrical' as TradeTheme,
@@ -156,10 +208,18 @@ const PLATFORM_FEATURES = [
     route: 'packages' as PublicRoute,
   },
   {
+    Icon: FileCheck2,
+    badge: 'Service Passport',
+    title: 'Lifetime Home Care History',
+    desc: 'Every completed visit logs a permanent Service Passport with work summary, photos & smart maintenance reminders.',
+    cta: 'Explore Services',
+    route: 'services' as PublicRoute,
+  },
+  {
     Icon: Radio,
     badge: 'Live HTTP Polling',
     title: 'Track Booking by Reference',
-    desc: 'Follow Requested → En Route → In Progress → Warranty Issued without WebSockets.',
+    desc: 'Follow Pending → Confirmed → On the Way → Completed in real time without WebSockets.',
     cta: 'Track Order',
     route: 'track' as PublicRoute,
   },
@@ -167,7 +227,7 @@ const PLATFORM_FEATURES = [
     Icon: Stethoscope,
     badge: 'Diagnostic Labs',
     title: 'Plumbing & Clinical Triage',
-    desc: 'Run pipe symptom checks or clinical visit prep before dispatching a verified specialist.',
+    desc: 'Run interactive price calculator breakdowns and triage checks before dispatching.',
     cta: 'Try Diagnostics',
     route: 'plumbing' as PublicRoute,
   },
@@ -176,8 +236,8 @@ const PLATFORM_FEATURES = [
 const TRUST_ROWS = [
   ['Verified providers', 'CNIC and licence checked by admins before anyone accepts a single job.'],
   ['Wallet & Vouchers', 'Top up with JazzCash or Easypaisa, apply SAHULAT10, and get auto-refunds on cancel.'],
-  ['Booking tracking', 'Requested, confirmed, en route, in progress, and done — trackable via SHL codes.'],
-  ['Health visits', 'Schedule licensed clinical nurses and physiotherapists as easily as a plumber.'],
+  ['Booking tracking', 'Pending, Confirmed, On the Way, In Progress, and Completed — trackable via SHL codes.'],
+  ['Service Passport', 'Automatic permanent log of work summaries, before/after photos & relevant maintenance reminders.'],
   ['Digital Warranty', 'Every completed visit issues a printable 30-day warranty certificate with PIN seal.'],
 ];
 
@@ -217,9 +277,15 @@ const MARQUEE_ITEMS = [
   'Lab Phlebotomy',
 ];
 
-export function LandingPage({ setPub }: { setPub: (route: PublicRoute) => void }) {
+interface LandingPageProps {
+  setPub: (route: PublicRoute) => void;
+  onEmergency?: () => void;
+}
+
+export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [activeTrade, setActiveTrade] = useState<TradeTheme>('cleaning');
+  const [galleryGroup, setGalleryGroup] = useState<'all' | SahulatDivisionGroup>('all');
   const [replayCount, setReplayCount] = useState(0);
   const [brushStrokeKey, setBrushStrokeKey] = useState(0);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -227,6 +293,11 @@ export function LandingPage({ setPub }: { setPub: (route: PublicRoute) => void }
   const go = (route: PublicRoute) => {
     setPub(route);
     window.scrollTo(0, 0);
+  };
+
+  const triggerEmergency = () => {
+    if (onEmergency) onEmergency();
+    else go('services');
   };
 
   const handleCopyVoucher = (code: string) => {
@@ -398,23 +469,99 @@ export function LandingPage({ setPub }: { setPub: (route: PublicRoute) => void }
 
   return (
     <div ref={rootRef} className="bg-cream text-ink overflow-x-clip">
+      {/* Flagship SAHULAT Frosted-Glass Hero Header Showcase (All Trades Scene) */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-5 pt-2 pb-4">
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="relative rounded-[2rem] md:rounded-[2.5rem] overflow-hidden glass-dark border border-white/20 shadow-[0_28px_64px_-16px_rgba(42,7,16,0.34)]"
+        >
+          <div className="relative h-[220px] sm:h-[310px] md:h-[380px] lg:h-[420px] overflow-hidden">
+            <img
+              src={SAHULAT_IMAGES.glassBanner}
+              alt="Sahulat All-Division Craftsmen & Frosted Brand Showcase"
+              className="w-full h-full object-cover object-center scale-[1.01] transition-transform duration-700 hover:scale-[1.03]"
+            />
+            <div className="glass-sweep absolute inset-0 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0708]/88 via-[#0B0708]/18 to-[#0B0708]/40" />
+
+            {/* Top Floating Header Overlay Pills */}
+            <div className="absolute top-3.5 sm:top-5 inset-x-4 sm:inset-x-6 flex flex-wrap items-center justify-between gap-2 z-10">
+              <div className="glass-pill inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-cream shadow-lg">
+                <img
+                  src={SAHULAT_CREST_PATH}
+                  alt="Sahulat Crest"
+                  className="h-5 w-auto object-contain brightness-0 invert"
+                />
+                <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.16em] uppercase">
+                  All Services · One Platform
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={triggerEmergency}
+                className="inline-flex items-center gap-2 rounded-full bg-[#1A050A]/85 hover:bg-wine backdrop-blur-xl border border-gold/50 text-cream px-3.5 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold shadow-xl transition"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#FF4D6D] emergency-beacon shrink-0" />
+                <AlertTriangle className="w-3.5 h-3.5 text-gold shrink-0" />
+                <span>60m Emergency Dispatch</span>
+              </button>
+            </div>
+
+            {/* Bottom Floating Architectural Trade Quick-Nav Strip */}
+            <div className="absolute bottom-3.5 sm:bottom-5 inset-x-4 sm:inset-x-6 flex flex-wrap items-end justify-between gap-3 z-10">
+              <div className="glass-pill rounded-2xl px-4 py-2.5 text-cream max-w-md backdrop-blur-xl">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-gold">
+                  Karachi · Lahore · Islamabad
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-cream/95 mt-0.5">
+                  Verified plumbers, electricians, HVAC, sanitization &amp; clinical doctors on demand.
+                </div>
+              </div>
+
+              <div className="hidden md:flex items-center gap-1.5">
+                {(
+                  [
+                    ['cleaning', 'Sanitization'],
+                    ['plumbing', 'Plumbing'],
+                    ['clinical', 'Clinical Care'],
+                    ['packages', 'Bundles -15%'],
+                  ] as Array<[PublicRoute, string]>
+                ).map(([route, label]) => (
+                  <button
+                    key={route}
+                    type="button"
+                    onClick={() => go(route)}
+                    className="glass-pill hover:bg-cream hover:text-ink text-cream text-xs font-bold px-3.5 py-2 rounded-full transition"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </section>
+
       {/* Split Architectural Hero + Interactive Trade Physics Stage Above the Fold */}
-      <section className="max-w-7xl mx-auto px-5 pt-6 pb-14 lg:pt-10 lg:pb-16">
+      <section className="max-w-7xl mx-auto px-5 pt-4 pb-14 lg:pt-6 lg:pb-16">
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Left Editorial Column */}
           <div className="lg:col-span-6 text-left">
-            <div className="hs inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full glass-pill-light mb-5">
+            <div className="hs inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full glass-pill-light mb-4">
               <img
                 src={SAHULAT_CREST_PATH}
                 alt="Sahulat Crest"
-                className="h-6 w-auto object-contain mix-blend-multiply"
+                className="h-5 w-auto object-contain mix-blend-multiply"
               />
               <span className="text-[11px] font-bold tracking-[0.16em] uppercase text-wine">
-                Verified Home &amp; Health · Pakistan
+                CNIC &amp; PMDC Verified Fleet · Pakistan
               </span>
             </div>
 
-            <h1 className="font-display font-extrabold hs text-[clamp(2.7rem,5.4vw,4.6rem)] leading-[1.02] tracking-tight text-ink">
+            <h1 className="font-display font-extrabold hs text-[clamp(2.45rem,4.9vw,4.25rem)] leading-[1.03] tracking-tight text-ink">
               Everyday Care,{' '}
               <span className="relative inline-block font-serif italic font-normal text-wine pr-1">
                 Engineered
@@ -438,44 +585,92 @@ export function LandingPage({ setPub }: { setPub: (route: PublicRoute) => void }
               with Trust.
             </h1>
 
-            <p className="hs mt-5 text-base md:text-lg text-ink/70 max-w-xl leading-relaxed">
-              Dispatch CNIC-verified electricians, acoustic plumbers, 160°C dry-steam cleaning crews, and licensed clinicians across Karachi, Lahore, and Islamabad.
+            <p className="hs mt-4 text-sm sm:text-base md:text-lg text-ink/70 max-w-xl leading-relaxed">
+              Dispatch background-checked electricians, acoustic plumbers, 160°C dry-steam crews, and licensed clinicians across Karachi, Lahore, and Islamabad.
             </p>
 
-            <div className="hs mt-7 flex flex-wrap items-center gap-3">
+            {/* Structured Hero CTA Stack (No Messy Wrapping) */}
+            <div className="hs mt-6 space-y-3 max-w-xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.015, y: -1 }}
+                  whileTap={{ scale: 0.985 }}
+                  onClick={() => go('cleaning')}
+                  className="inline-flex items-center justify-center gap-2 bg-wine text-cream font-bold text-sm rounded-2xl px-5 py-3.5 shadow-lg hover:bg-wined transition"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Cleaning Brush Studio</span>
+                </motion.button>
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.015, y: -1 }}
+                  whileTap={{ scale: 0.985 }}
+                  onClick={() => go('services')}
+                  className="inline-flex items-center justify-center gap-2 bg-ink text-cream font-bold text-sm rounded-2xl px-5 py-3.5 shadow-lg hover:opacity-90 transition"
+                >
+                  <span>Browse All Services</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </motion.button>
+              </div>
+
+              {/* Cohesive Burgundy-Black Glass Emergency 60m Dispatch Bar */}
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => go('cleaning')}
-                className="inline-flex items-center gap-2 bg-wine text-cream font-bold text-sm rounded-full px-6 py-3.5 shadow-lg hover:bg-wined transition"
+                whileHover={{ scale: 1.01, y: -1 }}
+                whileTap={{ scale: 0.99 }}
+                onClick={triggerEmergency}
+                className="w-full rounded-2xl bg-gradient-to-r from-[#1A050A] via-[#5E0B1E] to-[#2A0710] border border-gold/45 text-cream px-4 py-3 flex items-center justify-between gap-3 shadow-xl hover:brightness-110 transition text-left"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Cleaning Brush Studio</span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-white/10 border border-gold/40 grid place-items-center shrink-0">
+                    <AlertTriangle className="w-4 h-4 text-gold" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#FF4D6D] emergency-beacon shrink-0" />
+                      <span className="font-display font-bold text-sm">Emergency 60-Min Dispatch</span>
+                    </div>
+                    <div className="text-[11px] text-cream/75 truncate">
+                      Burst pipe, power trip, gas leak or urgent RN visit
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-cream text-ink text-xs font-extrabold px-3 py-1.5">
+                  <span>Dispatch</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
               </motion.button>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => go('services')}
-                className="inline-flex items-center gap-2 bg-ink text-cream font-bold text-sm rounded-full px-6 py-3.5 shadow-lg hover:opacity-90 transition"
-              >
-                <span>Browse All Services</span>
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => go('clinical')}
-                className="inline-flex items-center gap-2 glass-pill-light text-ink font-bold text-sm rounded-full px-5 py-3.5 hover:border-wine transition"
-              >
-                <HeartPulse className="w-4 h-4 text-wine" />
-                <span>Clinical Care</span>
-              </motion.button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => go('clinical')}
+                  className="inline-flex items-center gap-1.5 glass-pill-light text-ink font-bold text-xs rounded-full px-4 py-2 hover:border-wine transition"
+                >
+                  <HeartPulse className="w-3.5 h-3.5 text-wine" />
+                  <span>Clinical Care</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go('track')}
+                  className="inline-flex items-center gap-1.5 glass-pill-light text-ink font-bold text-xs rounded-full px-4 py-2 hover:border-wine transition"
+                >
+                  <Radio className="w-3.5 h-3.5 text-wine" />
+                  <span>Live Order Tracker</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go('packages')}
+                  className="inline-flex items-center gap-1.5 glass-pill-light text-ink font-bold text-xs rounded-full px-4 py-2 hover:border-wine transition"
+                >
+                  <Package className="w-3.5 h-3.5 text-wine" />
+                  <span>Smart Bundles -15%</span>
+                </button>
+              </div>
             </div>
 
-            <div className="hs mt-8 pt-6 border-t border-ink/10 grid grid-cols-3 gap-4 max-w-md">
+            <div className="hs mt-7 pt-5 border-t border-ink/10 grid grid-cols-3 gap-4 max-w-md">
               <div>
                 <div className="font-mono font-bold text-xl text-wine">4.9 ★</div>
                 <div className="text-[11px] font-semibold text-ink/60 mt-0.5">Verified rating</div>
@@ -697,20 +892,208 @@ export function LandingPage({ setPub }: { setPub: (route: PublicRoute) => void }
         </div>
       </section>
 
-      {/* Architectural Parallax Photo Reveal */}
-      <section className="px-5 pb-14 pt-2">
-        <div className="hero-img relative mx-auto max-w-7xl h-[44vh] overflow-hidden rounded-[2.5rem] shadow-2xl border border-ink/10">
-          <img
-            src={SAHULAT_IMAGES.room}
-            alt="Verified Sahulat home and clinical visit"
-            className="w-full h-[125%] object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent pointer-events-none" />
-          <div className="absolute bottom-5 left-6 right-6 flex flex-wrap items-center justify-between gap-3 text-cream">
-            <span className="glass-pill inline-flex items-center gap-2 text-xs font-bold px-4 py-1.5 rounded-full">
-              <ShieldCheck className="w-4 h-4 text-gold" />
-              <span>CNIC &amp; Licence Verified Professionals · Wallet Auto-Refunds</span>
-            </span>
+      {/* Architectural Crew, Family & Brand Emblem Visual Gallery (Showcasing All Sahulat Imagery) */}
+      <section className="px-5 pb-14 pt-2 max-w-7xl mx-auto space-y-5">
+        <div className="grid lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 hero-img relative h-[38vh] min-h-[270px] overflow-hidden rounded-[2.5rem] shadow-2xl border border-ink/10">
+            <img
+              src={SAHULAT_IMAGES.teamHero}
+              alt="Whenever You Need Us — Sahulat Uniformed Crew"
+              className="w-full h-[125%] object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent pointer-events-none" />
+            <div className="absolute bottom-5 left-6 right-6 flex flex-wrap items-center justify-between gap-3 text-cream">
+              <span className="glass-pill inline-flex items-center gap-2 text-xs font-bold px-4 py-1.5 rounded-full">
+                <ShieldCheck className="w-4 h-4 text-gold" />
+                <span>CNIC &amp; Licence Verified Professionals · Wallet Auto-Refunds</span>
+              </span>
+            </div>
+          </div>
+          <div className="lg:col-span-5 relative h-[38vh] min-h-[270px] overflow-hidden rounded-[2.5rem] shadow-2xl border border-ink/10 bg-ink">
+            <img
+              src={SAHULAT_IMAGES.team}
+              alt="All Sahulat trade divisions in uniform"
+              className="w-full h-full object-cover opacity-85"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-transparent" />
+            <div className="absolute bottom-5 left-6 right-6 text-cream">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-gold">
+                7-DIVISION SPECIALIST CREW
+              </div>
+              <p className="font-display font-bold text-xl mt-1">
+                Home Care, Sanitization &amp; Clinical Care
+              </p>
+              <button
+                type="button"
+                onClick={() => go('providers')}
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-cream underline underline-offset-4 hover:text-gold"
+              >
+                <span>Inspect verified specialists</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Family Trust Banner + Official Sahulat Emblem Showcase + Division Quick Thumbnails */}
+        <div className="grid md:grid-cols-12 gap-5 items-stretch">
+          <div className="md:col-span-7 relative min-h-[240px] overflow-hidden rounded-[2.25rem] shadow-xl border border-ink/10 bg-ink group">
+            <img
+              src={SAHULAT_IMAGES.family}
+              alt="Trusted Pakistani families served by Sahulat"
+              className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-ink/85 via-ink/40 to-transparent" />
+            <div className="absolute bottom-5 left-6 right-6 text-cream max-w-md">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-gold">
+                FAMILY-FIRST HOME SAFETY
+              </div>
+              <h3 className="font-display font-bold text-2xl mt-1 leading-tight">
+                Trusted by Families Across Pakistan
+              </h3>
+              <p className="text-xs text-cream/80 mt-1">
+                Verified ID checks, OTP entry gates, and automatic Service Passport history for every household visit.
+              </p>
+            </div>
+          </div>
+
+          <div className="md:col-span-5 rounded-[2.25rem] glass-surface-strong p-5 flex flex-col justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-24 h-20 rounded-2xl bg-paper border border-ink/10 p-2 grid place-items-center shrink-0 overflow-hidden">
+                <img
+                  src={SAHULAT_IMAGES.emblemBanner}
+                  alt="Sahulat All Services One Platform Emblem"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-wine">
+                  Every Division On Demand
+                </div>
+                <div className="font-display font-extrabold text-lg text-ink leading-tight mt-0.5">
+                  30+ Visual Fleet &amp; Studio Photos
+                </div>
+                <p className="text-xs text-ink/60 mt-1">
+                  Inspect all specialist teams &amp; divisions below.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2 mt-4">
+              {(
+                [
+                  [SAHULAT_IMAGES.clean, 'Clean', 'cleaning'],
+                  [SAHULAT_IMAGES.plumbingGeyser, 'Plumb/RO', 'plumbing'],
+                  [SAHULAT_IMAGES.electricalSolar, 'Solar/AC', 'packages'],
+                  [SAHULAT_IMAGES.doctorVitals, 'Doctor', 'clinical'],
+                  [SAHULAT_IMAGES.carpentryCraft, 'Wood', 'services'],
+                  [SAHULAT_IMAGES.paint, 'Paint', 'services'],
+                  [SAHULAT_IMAGES.beautyBridal, 'Bridal', 'clinical'],
+                  [SAHULAT_IMAGES.clinicLab, 'Home Lab', 'clinical'],
+                ] as Array<[string, string, PublicRoute]>
+              ).map(([src, label, route]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => go(route)}
+                  className="group relative h-16 rounded-xl overflow-hidden border border-ink/10 bg-ink text-left"
+                >
+                  <img
+                    src={src}
+                    alt={label}
+                    className="w-full h-full object-cover opacity-85 group-hover:scale-110 transition duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+                  <span className="absolute bottom-1 left-1.5 right-1 text-[10px] font-bold text-cream truncate">
+                    {label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Complete Filterable 27-Photo Sahulat Division Gallery (Every Image in Action) */}
+        <div className="rounded-[2.25rem] glass-surface-strong p-5 sm:p-7 space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-wine">
+                ALL DIVISIONS IN ACTION · LIVE PHOTO ROSTER
+              </span>
+              <h2 className="font-display font-extrabold text-2xl md:text-3xl mt-0.5">
+                Clinic Doctors, Beauticians, Plumbers, Solar &amp; Cleaning Teams
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['all', 'All Photos (27)'],
+                  ['clinic', 'Clinic & Lab (5)'],
+                  ['beautician', 'Beautician (2)'],
+                  ['plumbing', 'Plumbing & RO (3)'],
+                  ['electrical', 'Electrical & Solar (4)'],
+                  ['cleaning', 'Cleaning (3)'],
+                  ['craft', 'Craft & Paint (3)'],
+                  ['crew', 'Fleet & Family (7)'],
+                ] as Array<['all' | SahulatDivisionGroup, string]>
+              ).map(([grp, label]) => (
+                <button
+                  key={grp}
+                  type="button"
+                  onClick={() => setGalleryGroup(grp)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
+                    galleryGroup === grp
+                      ? 'bg-wine text-cream shadow'
+                      : 'glass-pill-light text-ink/80 hover:border-wine'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {SAHULAT_GALLERY_CATALOG.filter(
+              (item) => galleryGroup === 'all' || item.group === galleryGroup
+            ).map((item) => {
+              const targetRoute: PublicRoute =
+                item.group === 'clinic' || item.group === 'beautician'
+                  ? 'clinical'
+                  : item.group === 'plumbing'
+                    ? 'plumbing'
+                    : item.group === 'cleaning'
+                      ? 'cleaning'
+                      : item.group === 'electrical'
+                        ? 'packages'
+                        : item.group === 'crew'
+                          ? 'providers'
+                          : 'services';
+
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  whileHover={{ y: -3, scale: 1.01 }}
+                  onClick={() => go(targetRoute)}
+                  className="group relative h-36 rounded-2xl overflow-hidden bg-ink border border-ink/10 text-left shadow-sm"
+                >
+                  <img
+                    src={item.src}
+                    alt={item.label}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B0708]/92 via-[#0B0708]/20 to-transparent" />
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5">
+                    <div className="text-[11px] font-bold text-cream leading-tight truncate">
+                      {item.label}
+                    </div>
+                    <div className="text-[10px] text-gold truncate">{item.role}</div>
+                  </div>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
       </section>

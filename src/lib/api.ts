@@ -8,8 +8,10 @@ import type {
   PaymentMethod,
   PublicProvider,
   PublicUser,
+  ReviewRecord,
   ServiceCategory,
   ServiceItem,
+  ServicePassportRecord,
   UrgencyLevel,
   WalletTransaction,
 } from '../types/sahulat';
@@ -40,10 +42,34 @@ async function request<T>(
 }
 
 export const api = {
-  getHealth: () => request<{ ok: boolean; storage: string; realtime: string }>('/health'),
+  getHealth: () =>
+    request<{ ok: boolean; storage: string; storageError?: string; realtime: string }>('/health'),
+
+  getPublicConfig: () => request<{ whatsappNumber: string }>('/config/public'),
 
   getBootstrapStatus: () =>
     request<{ needsAdminSetup: boolean; envPasscodeActive: boolean }>('/auth/bootstrap-status'),
+
+  requestDemoOtp: (payload: { email: string; purpose: 'login' | 'register' }) =>
+    request<{
+      challengeId: string;
+      demoCode: string;
+      expiresAt: string;
+      isDemo: true;
+      notice: string;
+    }>('/auth/demo-otp/request', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  verifyDemoOtp: (payload: { challengeId: string; code: string }) =>
+    request<{ ok: boolean; verified: boolean; isDemo: true; notice: string }>(
+      '/auth/demo-otp/verify',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 
   setupAdmin: (payload: { name: string; email: string; password: string; city?: string }) =>
     request<{ token: string; user: PublicUser }>('/auth/setup-admin', {
@@ -60,13 +86,20 @@ export const api = {
     city: string;
     specialty?: string;
     cnic?: string;
+    otpChallengeId?: string;
+    demoOtp?: string;
   }) =>
     request<{ token: string; user: PublicUser }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: {
+    email: string;
+    password: string;
+    otpChallengeId?: string;
+    demoOtp?: string;
+  }) =>
     request<{ token: string; user: PublicUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -103,13 +136,28 @@ export const api = {
 
   validateVoucher: (
     token: string,
-    payload: { serviceId: string; urgency: UrgencyLevel; code: string }
+    payload: {
+      serviceId: string;
+      urgency: UrgencyLevel;
+      scopeUnits?: number;
+      addons?: string[];
+      code: string;
+    }
   ) =>
-    request<{ code?: string; discountAmount: number; finalPrice: number }>(
-      '/vouchers/validate',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token
-    ),
+    request<{
+      code?: string;
+      discountAmount: number;
+      finalPrice: number;
+      breakdown?: {
+        scopeUnits: number;
+        scopeCost: number;
+        addonsCost: number;
+        urgencySurcharge: number;
+        subtotal: number;
+        discountAmount: number;
+        totalPrice: number;
+      };
+    }>('/vouchers/validate', { method: 'POST', body: JSON.stringify(payload) }, token),
 
   changePassword: (token: string, payload: { currentPassword: string; newPassword: string }) =>
     request<{ ok: boolean }>(
@@ -119,6 +167,9 @@ export const api = {
     ),
 
   listServices: () => request<{ services: ServiceItem[] }>('/services'),
+
+  listServiceReviews: (serviceId: string) =>
+    request<{ reviews: ReviewRecord[] }>(`/services/${encodeURIComponent(serviceId)}/reviews`),
 
   listPublicProviders: () => request<{ providers: PublicProvider[] }>('/providers/public'),
 
@@ -207,9 +258,11 @@ export const api = {
         serviceCategory: ServiceCategory;
         city: string;
         urgency: UrgencyLevel;
+        isEmergency?: boolean;
         status: BookingStatus;
         scheduledDate: string;
         scheduledSlot: string;
+        rescheduledAt?: string;
         updatedAt: string;
         providerAssigned: boolean;
         providerFirstName?: string;
@@ -221,6 +274,9 @@ export const api = {
     payload: {
       serviceId: string;
       urgency: UrgencyLevel;
+      isEmergency?: boolean;
+      scopeUnits?: number;
+      addons?: string[];
       payMethod: PaymentMethod;
       scheduledDate: string;
       scheduledSlot: string;
@@ -233,6 +289,17 @@ export const api = {
     request<{ booking: BookingRecord; walletBalance?: number }>(
       '/bookings',
       { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  rescheduleBooking: (
+    token: string,
+    id: string,
+    payload: { scheduledDate: string; scheduledSlot: string; reason?: string }
+  ) =>
+    request<{ booking: BookingRecord }>(
+      `/bookings/${encodeURIComponent(id)}/reschedule`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
       token
     ),
 
@@ -251,6 +318,8 @@ export const api = {
       verificationPin?: string;
       completionNotes?: string;
       checklistCompleted?: string[];
+      beforePhotoUrl?: string;
+      afterPhotoUrl?: string;
       providerId?: string;
     }
   ) =>
@@ -261,9 +330,23 @@ export const api = {
     ),
 
   reviewBooking: (token: string, id: string, payload: { rating: number; comment: string }) =>
-    request<{ booking: BookingRecord }>(
+    request<{ booking: BookingRecord; review?: ReviewRecord }>(
       `/bookings/${encodeURIComponent(id)}/review`,
       { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  listPassportRecords: (token: string) =>
+    request<{ records: ServicePassportRecord[] }>('/passport', {}, token),
+
+  updatePassportPhotos: (
+    token: string,
+    passportId: string,
+    payload: { beforePhotoUrl?: string; afterPhotoUrl?: string }
+  ) =>
+    request<{ record: ServicePassportRecord }>(
+      `/passport/${encodeURIComponent(passportId)}/photos`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
       token
     ),
 
