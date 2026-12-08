@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Bell,
+  BookOpen,
   CalendarClock,
   Camera,
   CheckCircle2,
@@ -9,12 +10,15 @@ import {
   FileCheck2,
   FileText,
   Landmark,
+  Laptop,
   MapPin,
   MessageCircle,
+  MessageSquareWarning,
   Percent,
   Printer,
   ReceiptText,
   RefreshCw,
+  Send,
   ShieldCheck,
   Star,
   Tag,
@@ -27,9 +31,12 @@ import type {
   AdminOverviewData,
   BookingRecord,
   BookingStatus,
+  ComplaintCategory,
+  ComplaintRecord,
   NotificationItem,
   PublicProvider,
   PublicUser,
+  ReviewRecord,
   ServiceItem,
   ServicePassportRecord,
   WalletTransaction,
@@ -82,6 +89,10 @@ const BADGE_CLASSES: Record<string, string> = {
   cancelled: 'bg-ink/10 text-ink/70',
   approved: 'bg-emerald-100 text-emerald-900',
   suspended: 'bg-red-100 text-red-900',
+  open: 'bg-amber-100 text-amber-900',
+  investigating: 'bg-sky-100 text-sky-900',
+  resolved: 'bg-emerald-100 text-emerald-900',
+  dismissed: 'bg-ink/10 text-ink/70',
 };
 
 function Card({ className = '', children }: { className?: string; children: ReactNode }) {
@@ -242,8 +253,18 @@ export function WorkspacePortal({
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [pwError, setPwError] = useState('');
 
-  // Provider CNIC edit
+  // Provider CNIC edit & Reviews state
   const [cnicInput, setCnicInput] = useState(user.cnic || '');
+  const [providerReviews, setProviderReviews] = useState<ReviewRecord[]>([]);
+  const [loadingProviderReviews, setLoadingProviderReviews] = useState(false);
+
+  // Customer Complaints state
+  const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
+  const [loadingComplaints, setLoadingComplaints] = useState(false);
+  const [compCategory, setCompCategory] = useState<ComplaintCategory>('service_quality');
+  const [compSubject, setCompSubject] = useState('');
+  const [compDescription, setCompDescription] = useState('');
+  const [compBookingId, setCompBookingId] = useState('');
 
   const runAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -269,11 +290,43 @@ export function WorkspacePortal({
     }
   }, [token, user.role, onToast]);
 
+  const loadComplaints = useCallback(async () => {
+    if (user.role !== 'customer') return;
+    setLoadingComplaints(true);
+    try {
+      const res = await api.listComplaints(token);
+      setComplaints(res.complaints);
+    } catch (err) {
+      onToast((err as Error).message || 'Unable to load complaints.');
+    } finally {
+      setLoadingComplaints(false);
+    }
+  }, [token, user.role, onToast]);
+
+  const loadProviderReviews = useCallback(async () => {
+    if (user.role !== 'provider') return;
+    setLoadingProviderReviews(true);
+    try {
+      const res = await api.listProviderReviews(token);
+      setProviderReviews(res.reviews);
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingProviderReviews(false);
+    }
+  }, [token, user.role]);
+
   useEffect(() => {
     if (user.role === 'customer' && pg === 'passport') {
       void loadPassport();
     }
-  }, [pg, user.role, loadPassport]);
+    if (user.role === 'customer' && pg === 'complaints') {
+      void loadComplaints();
+    }
+    if (user.role === 'provider' && (pg === 'dash' || pg === 'earn' || pg === 'reviews')) {
+      void loadProviderReviews();
+    }
+  }, [pg, user.role, loadPassport, loadComplaints, loadProviderReviews]);
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
@@ -281,6 +334,12 @@ export function WorkspacePortal({
       await onRefreshAll();
       if (user.role === 'customer' && pg === 'passport') {
         await loadPassport();
+      }
+      if (user.role === 'customer' && pg === 'complaints') {
+        await loadComplaints();
+      }
+      if (user.role === 'provider') {
+        await loadProviderReviews();
       }
       onToast('Live status updated');
     } finally {
@@ -991,6 +1050,210 @@ export function WorkspacePortal({
       );
     }
 
+    if (pg === 'complaints') {
+      const openComplaints = complaints.filter(
+        (c) => c.status === 'open' || c.status === 'investigating'
+      ).length;
+      const resolvedComplaints = complaints.filter((c) => c.status === 'resolved').length;
+      const complaintCategoryLabels: Record<ComplaintCategory, string> = {
+        service_quality: 'Service Quality',
+        provider_conduct: 'Provider / Tutor Conduct',
+        billing: 'Billing & Wallet',
+        safety: 'Safety & Verification',
+        other: 'Other Support Issue',
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-3 gap-3.5">
+            <Stat
+              icon={<MessageSquareWarning className="w-5 h-5" />}
+              label="Total Cases Submitted"
+              value={complaints.length}
+            />
+            <Stat
+              icon={<AlertTriangle className="w-5 h-5" />}
+              label="Active / Under Review"
+              value={openComplaints}
+            />
+            <Stat
+              icon={<CheckCircle2 className="w-5 h-5" />}
+              label="Resolved Cases"
+              value={resolvedComplaints}
+            />
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-5 items-start">
+            <Card className="lg:col-span-5">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-9 h-9 rounded-xl bg-wine text-cream grid place-items-center">
+                  <MessageSquareWarning className="w-4 h-4" />
+                </span>
+                <div>
+                  <h2 className="font-display font-extrabold text-xl">Raise a Support Ticket</h2>
+                  <p className="text-xs text-ink/60">Tracked directly by Sahulat Operations Admin</p>
+                </div>
+              </div>
+
+              <div className="space-y-3 mt-4">
+                <label className="block text-xs font-bold">
+                  Category
+                  <select
+                    value={compCategory}
+                    onChange={(e) => setCompCategory(e.target.value as ComplaintCategory)}
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2.5 text-sm font-normal"
+                  >
+                    <option value="service_quality">Service Quality</option>
+                    <option value="provider_conduct">Provider / Tutor Conduct</option>
+                    <option value="billing">Billing &amp; Wallet</option>
+                    <option value="safety">Safety &amp; Verification</option>
+                    <option value="other">Other Issue</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs font-bold">
+                  Related Booking (Optional)
+                  <select
+                    value={compBookingId}
+                    onChange={(e) => setCompBookingId(e.target.value)}
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2.5 text-sm font-normal"
+                  >
+                    <option value="">General account inquiry (no booking)</option>
+                    {bookings.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.referenceCode} · {b.serviceTitle} ({b.scheduledDate})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block text-xs font-bold">
+                  Subject
+                  <input
+                    value={compSubject}
+                    onChange={(e) => setCompSubject(e.target.value)}
+                    placeholder="Brief summary of the issue"
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2.5 text-sm font-normal"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold">
+                  Detailed Description
+                  <textarea
+                    rows={4}
+                    value={compDescription}
+                    onChange={(e) => setCompDescription(e.target.value)}
+                    placeholder="Share timing, provider conduct, tuition schedule, or billing details..."
+                    className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2.5 text-sm font-normal"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled={
+                    busyId === 'submit_complaint' ||
+                    compSubject.trim().length < 4 ||
+                    compDescription.trim().length < 8
+                  }
+                  onClick={() =>
+                    runAction('submit_complaint', async () => {
+                      await api.createComplaint(token, {
+                        category: compCategory,
+                        subject: compSubject.trim(),
+                        description: compDescription.trim(),
+                        bookingId: compBookingId || undefined,
+                      });
+                      setCompSubject('');
+                      setCompDescription('');
+                      setCompBookingId('');
+                      await loadComplaints();
+                      onToast('Support ticket submitted to Sahulat Operations');
+                    })
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 bg-wine disabled:opacity-40 text-cream font-bold rounded-xl py-3 text-sm"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{busyId === 'submit_complaint' ? 'Submitting...' : 'Submit Complaint'}</span>
+                </button>
+              </div>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="font-display font-bold text-xl">My Support &amp; Dispute Cases</h3>
+                  <p className="text-xs text-ink/60">Live updates and Admin resolutions</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleManualRefresh}
+                  disabled={refreshing || loadingComplaints}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold border border-ink/15 bg-white rounded-full px-3.5 py-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing || loadingComplaints ? 'animate-spin text-wine' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {loadingComplaints ? (
+                <p className="text-sm text-ink/55 py-8 text-center">Loading your complaints...</p>
+              ) : complaints.length === 0 ? (
+                <div className="py-10 text-center space-y-2">
+                  <ShieldCheck className="w-10 h-10 text-wine/40 mx-auto" />
+                  <p className="text-sm font-semibold text-ink/70">No complaints submitted yet</p>
+                  <p className="text-xs text-ink/55 max-w-md mx-auto">
+                    If a visit, tutor schedule, or billing charge needs attention, file a ticket on the left and Admin will respond directly here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {complaints.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-2xl border border-ink/10 bg-white/75 p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
+                            {c.referenceCode}
+                          </span>
+                          <span className="text-xs font-bold text-ink/60">
+                            {complaintCategoryLabels[c.category]}
+                          </span>
+                          {c.bookingReference && (
+                            <span className="font-mono text-[11px] bg-cream border border-ink/10 px-2 py-0.5 rounded-md">
+                              Booking {c.bookingReference}
+                            </span>
+                          )}
+                        </div>
+                        <Badge status={c.status}>{c.status}</Badge>
+                      </div>
+
+                      <div className="font-display font-bold text-base text-ink">{c.subject}</div>
+                      <p className="text-xs text-ink/75 leading-relaxed">{c.description}</p>
+
+                      {c.adminResolution && (
+                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950">
+                          <div className="font-bold uppercase tracking-wider text-[10px] text-emerald-800 mb-1">
+                            Admin Resolution Note
+                          </div>
+                          {c.adminResolution}
+                        </div>
+                      )}
+
+                      <div className="text-[11px] text-ink/45 pt-1">
+                        Submitted {new Date(c.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      );
+    }
+
     // Customer: My Bookings
     const filteredBookings = bookings.filter((b) => {
       const isPast = b.status === 'completed' || b.status === 'cancelled';
@@ -1096,6 +1359,35 @@ export function WorkspacePortal({
                       <MapPin className="w-3.5 h-3.5 text-wine shrink-0" />
                       <span>{b.address}, {b.city}</span>
                     </div>
+                    {(b.classMode || b.subjectFocus || b.gradeOrLevel || b.schedulePreference) && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        {b.classMode && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-wine/10 text-wine px-2.5 py-0.5 rounded-full capitalize">
+                            {b.classMode === 'online' ? (
+                              <Laptop className="w-3 h-3" />
+                            ) : (
+                              <BookOpen className="w-3 h-3" />
+                            )}
+                            <span>{b.classMode === 'online' ? 'Online Class' : 'Physical / Home Tuition'}</span>
+                          </span>
+                        )}
+                        {b.subjectFocus && (
+                          <span className="text-[11px] font-semibold bg-cream border border-ink/15 text-ink px-2.5 py-0.5 rounded-full">
+                            Subject: {b.subjectFocus}
+                          </span>
+                        )}
+                        {b.gradeOrLevel && (
+                          <span className="text-[11px] font-semibold bg-white border border-ink/15 text-ink/75 px-2.5 py-0.5 rounded-full">
+                            Level: {b.gradeOrLevel}
+                          </span>
+                        )}
+                        {b.schedulePreference && (
+                          <span className="text-[11px] text-ink/65 bg-white/80 border border-ink/10 px-2.5 py-0.5 rounded-full">
+                            {b.schedulePreference}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {b.voucherCode && (b.discountAmount || 0) > 0 && (
                       <div className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                         <Tag className="w-3 h-3" />
@@ -1480,6 +1772,15 @@ export function WorkspacePortal({
                     {receiptBooking.address}, {receiptBooking.city}
                   </span>
                 </div>
+                {receiptBooking.classMode && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-ink/55 shrink-0">Tuition Mode</span>
+                    <span className="text-right capitalize font-semibold">
+                      {receiptBooking.classMode}
+                      {receiptBooking.subjectFocus ? ` · ${receiptBooking.subjectFocus}` : ''}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="py-3 space-y-1.5 text-xs border-b border-dashed border-ink/20">
@@ -1615,14 +1916,133 @@ export function WorkspacePortal({
       );
     }
 
-    if (pg === 'earn') {
+    if (pg === 'reviews') {
+      const avgRating =
+        providerReviews.length > 0
+          ? (
+              providerReviews.reduce((sum, r) => sum + r.rating, 0) / providerReviews.length
+            ).toFixed(1)
+          : '5.0';
+
       return (
-        <div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Stat icon={<Star className="w-5 h-5" />} label="Average Client Rating" value={`${avgRating} ★`} />
+            <Stat
+              icon={<CheckCircle2 className="w-5 h-5" />}
+              label="Published Reviews"
+              value={providerReviews.length}
+            />
+            <Stat
+              icon={<TrendingUp className="w-5 h-5" />}
+              label="Completed Jobs"
+              value={completedJobs.length}
+            />
+          </div>
+
+          <Card>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 className="font-display font-bold text-xl">Customer Reviews Received</h3>
+                <p className="text-xs text-ink/60">Verified client ratings for your completed services</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={refreshing || loadingProviderReviews}
+                className="inline-flex items-center gap-1.5 text-xs font-bold border border-ink/15 bg-white rounded-full px-3.5 py-1.5"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${refreshing || loadingProviderReviews ? 'animate-spin text-wine' : ''}`}
+                />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {providerReviews.length === 0 ? (
+              <p className="text-sm text-ink/55 py-8 text-center">
+                No customer reviews yet. Verified 5-star reviews appear automatically as customers rate completed visits.
+              </p>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-3.5">
+                {providerReviews.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="rounded-2xl border border-ink/10 bg-white/80 p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-ink">{rev.customerName}</span>
+                      <span className="inline-flex items-center gap-0.5 text-amber-500">
+                        {Array.from({ length: rev.rating }).map((_, idx) => (
+                          <Star key={idx} className="w-3.5 h-3.5 fill-amber-500" />
+                        ))}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-wine">{rev.serviceTitle}</div>
+                    <p className="text-xs text-ink/75 italic">&ldquo;{rev.comment}&rdquo;</p>
+                    <div className="text-[11px] text-ink/45">
+                      {new Date(rev.createdAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      );
+    }
+
+    if (pg === 'earn') {
+      const avgPayout =
+        completedJobs.length > 0 ? Math.round((grossTotal * 0.9) / completedJobs.length) : 0;
+      const chartJobs = completedJobs.slice(0, 6);
+      const maxJobNet = Math.max(1, ...chartJobs.map((j) => Math.round(j.totalPrice * 0.9)));
+
+      return (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <Stat icon={<TrendingUp className="w-5 h-5" />} label="Gross completed volume" value={formatPKR(grossTotal)} />
             <Stat icon={<Percent className="w-5 h-5" />} label="Platform commission (10%)" value={formatPKR(grossTotal * 0.1)} />
             <Stat icon={<Landmark className="w-5 h-5" />} label="Net provider payout (90%)" value={formatPKR(grossTotal * 0.9)} />
+            <Stat icon={<DollarSign className="w-5 h-5" />} label="Avg net per job" value={formatPKR(avgPayout)} />
           </div>
+
+          {chartJobs.length > 0 && (
+            <Card>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="font-display font-bold text-lg">Recent Payout Performance</h3>
+                  <p className="text-xs text-ink/60">Net 90% specialist earnings across latest settled orders</p>
+                </div>
+                <span className="text-xs font-mono font-bold text-wine">PKR</span>
+              </div>
+              <div className="space-y-3">
+                {chartJobs.map((j) => {
+                  const net = Math.round(j.totalPrice * 0.9);
+                  const widthPct = Math.max(8, Math.round((net / maxJobNet) * 100));
+                  return (
+                    <div key={j.id} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-semibold text-ink truncate pr-3">
+                          {j.referenceCode} · {j.serviceTitle}
+                        </span>
+                        <span className="font-mono font-bold text-wine shrink-0">
+                          {formatPKR(net)}
+                        </span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-cream border border-ink/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-wine to-gold transition-all duration-500"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
           <Card>
             <h3 className="font-display font-bold text-lg mb-3">Completed Payout Ledger</h3>
             <div className="ov">
@@ -1706,6 +2126,13 @@ export function WorkspacePortal({
                           <p className="text-xs text-ink/60">
                             {b.scheduledDate} at {b.scheduledSlot} · {b.urgency.toUpperCase()} · {b.address}
                           </p>
+                          {(b.classMode || b.subjectFocus) && (
+                            <p className="text-xs font-semibold text-wine mt-1">
+                              {b.classMode ? `${b.classMode === 'online' ? 'Online Class' : 'Physical Tuition'}` : ''}
+                              {b.subjectFocus ? ` · ${b.subjectFocus}` : ''}
+                              {b.gradeOrLevel ? ` (${b.gradeOrLevel})` : ''}
+                            </p>
+                          )}
                         </div>
                         <div className="text-right">
                           <div className="font-mono font-bold text-lg">{formatPKR(b.totalPrice)}</div>
@@ -1760,6 +2187,25 @@ export function WorkspacePortal({
                           <MapPin className="w-3.5 h-3.5 text-wine inline" />
                           <span>{b.address}, {b.city}</span>
                         </div>
+                        {(b.classMode || b.subjectFocus || b.schedulePreference) && (
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">
+                            {b.classMode && (
+                              <span className="text-[11px] font-bold bg-wine/10 text-wine px-2 py-0.5 rounded-full capitalize">
+                                {b.classMode} mode
+                              </span>
+                            )}
+                            {b.subjectFocus && (
+                              <span className="text-[11px] font-semibold bg-cream border border-ink/15 px-2 py-0.5 rounded-full">
+                                {b.subjectFocus}
+                              </span>
+                            )}
+                            {b.schedulePreference && (
+                              <span className="text-[11px] text-ink/65 bg-white border border-ink/10 px-2 py-0.5 rounded-full">
+                                {b.schedulePreference}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="text-right">
                         <Badge status={b.status}>{STATUS_LABELS[b.status]}</Badge>
@@ -1981,6 +2427,7 @@ export function WorkspacePortal({
                     </div>
                     <div className="text-xs text-ink/55">
                       {b.scheduledDate} {b.scheduledSlot} · {b.address}
+                      {b.classMode ? ` · ${b.classMode} tuition` : ''}
                     </div>
                   </div>
                   <Badge status={b.status}>{STATUS_LABELS[b.status]}</Badge>
@@ -1989,6 +2436,82 @@ export function WorkspacePortal({
             </div>
           )}
         </Card>
+
+        <div className="grid lg:grid-cols-2 gap-4 mt-5">
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display font-bold text-lg">Specialist Capabilities</h3>
+              <button
+                type="button"
+                onClick={() => setPg('verify')}
+                className="text-xs font-bold text-wine hover:underline"
+              >
+                CNIC &amp; Verification →
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-1.5 border-b border-ink/10">
+                <span className="text-ink/55">Primary Specialty</span>
+                <span className="font-bold text-ink">{user.specialty || 'Home & Field Specialist'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b border-ink/10">
+                <span className="text-ink/55">City Coverage</span>
+                <span className="font-bold text-ink">{user.city || 'Karachi'}</span>
+              </div>
+              {user.subjects && user.subjects.length > 0 && (
+                <div className="py-1.5 border-b border-ink/10">
+                  <div className="text-ink/55 mb-1.5">Subjects / Focus</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {user.subjects.map((sub) => (
+                      <span
+                        key={sub}
+                        className="bg-wine/10 text-wine font-bold px-2.5 py-0.5 rounded-full text-[11px]"
+                      >
+                        {sub}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {user.classModes && user.classModes.length > 0 && (
+                <div className="flex justify-between py-1.5">
+                  <span className="text-ink/55">Teaching Modes</span>
+                  <span className="font-bold capitalize text-ink">{user.classModes.join(' & ')}</span>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-display font-bold text-lg">Recent Client Reviews</h3>
+              <button
+                type="button"
+                onClick={() => setPg('reviews')}
+                className="text-xs font-bold text-wine hover:underline"
+              >
+                View all ({providerReviews.length}) →
+              </button>
+            </div>
+            {providerReviews.length === 0 ? (
+              <p className="text-xs text-ink/55 py-6 text-center">
+                No reviews published yet. Ratings from your completed jobs appear here.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {providerReviews.slice(0, 3).map((r) => (
+                  <div key={r.id} className="rounded-xl bg-white/80 border border-ink/10 p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-ink">{r.customerName}</span>
+                      <span className="font-mono font-bold text-amber-600">{r.rating}.0 ★</span>
+                    </div>
+                    <p className="text-ink/70 italic mt-1 line-clamp-2">&ldquo;{r.comment}&rdquo;</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
     );
   }

@@ -10,8 +10,9 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
 
   const columns: Array<[string, Array<[PublicRoute, string]>]> = [
     [
-      'Trade Studios',
+      'Trade & Learning Studios',
       [
+        ['education', 'Education, Quran & Madrasa'],
         ['cleaning', 'Cleaning & Brush Studio'],
         ['plumbing', 'Plumbing & Water Lab'],
         ['clinical', 'Doctor, Physio & Beautician'],
@@ -23,17 +24,19 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
       [
         ['packages', 'Smart Bundles (-15%)'],
         ['track', 'Live Order Tracker'],
-        ['providers', 'Verified Specialists'],
+        ['providers', 'Verified Specialists & Tutors'],
         ['pricing', 'Pricing & Vouchers'],
+        ['help', 'Help & AI Support'],
       ],
     ],
     [
-      'Company & Access',
+      'Separated Portals',
       [
-        ['about', 'About Sahulat'],
-        ['help', 'Help & AI Support'],
-        ['login', 'Log in'],
-        ['register', 'Sign up / Join Fleet'],
+        ['customer-login', 'Customer Login'],
+        ['customer-register', 'Customer Sign Up'],
+        ['provider-login', 'Service Provider Login'],
+        ['provider-register', 'Join as Service Provider'],
+        ['admin-login', 'Admin Security Portal'],
       ],
     ],
   ];
@@ -44,7 +47,7 @@ export function Footer({ setPub }: { setPub: (route: PublicRoute) => void }) {
         <div>
           <Logo surface="dark" size="lg" onClick={() => go('home')} />
           <p className="mt-4 text-sm text-cream/65 leading-relaxed">
-            One platform for everyday home maintenance, steam sanitization, certified beauticians, and in-home clinical healthcare across Pakistan.
+            One platform for home maintenance, steam sanitization, certified beauticians, in-home clinical care, and Online/Home Quran, Madrasa &amp; Academic Tuition across Pakistan.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <span className="glass-pill inline-flex items-center gap-1.5 text-[11px] font-bold text-cream px-3 py-1.5 rounded-full">

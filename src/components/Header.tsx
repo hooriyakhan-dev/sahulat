@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   ArrowRight,
   Bell,
+  BookOpen,
   Briefcase,
   ChevronDown,
   DollarSign,
   Droplets,
   FileCheck2,
   FolderKanban,
+  GraduationCap,
   HeartPulse,
   Home,
   Landmark,
@@ -17,12 +19,15 @@ import {
   Lock,
   MapPin,
   Menu,
+  MessageSquareWarning,
   Package,
   Radio,
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Ticket,
+  UserCheck,
   Users,
   Wallet,
   Wrench,
@@ -34,6 +39,7 @@ import { formatPKR, Logo, SAHULAT_IMAGES, TradeIcon } from './SahulatDefs';
 export type PublicRoute =
   | 'home'
   | 'services'
+  | 'education'
   | 'cleaning'
   | 'plumbing'
   | 'clinical'
@@ -44,7 +50,13 @@ export type PublicRoute =
   | 'about'
   | 'help'
   | 'login'
-  | 'register';
+  | 'register'
+  | 'customer-login'
+  | 'customer-register'
+  | 'provider-login'
+  | 'provider-register'
+  | 'admin-login'
+  | 'admin-register';
 
 interface PubHeaderProps {
   pub: PublicRoute;
@@ -66,6 +78,7 @@ export function PubHeader({
   onEmergency,
 }: PubHeaderProps) {
   const [megaOpen, setMegaOpen] = useState(false);
+  const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scrolled, setScrolled] = useState(false);
@@ -89,35 +102,36 @@ export function PubHeader({
     ['home', 'Home'],
     ['services', 'Services'],
     ['packages', 'Bundles'],
-    ['track', 'Track Order'],
-    ['providers', 'Providers'],
+    ['track', 'Track'],
+    ['providers', 'Pros'],
     ['pricing', 'Pricing'],
-    ['help', 'Help'],
   ];
 
   const go = (route: PublicRoute) => {
     setMobileMenuOpen(false);
     setMegaOpen(false);
+    setPortalMenuOpen(false);
     setSearchOpen(false);
     setPub(route);
-    window.scrollTo(0, 0);
   };
 
   const q = searchQuery.toLowerCase().trim();
   const searchResults = q
     ? [
         ...services
-          .filter((s) => (s.title + ' ' + s.category).toLowerCase().includes(q))
+          .filter((s) => (s.title + ' ' + s.category + ' ' + s.summary).toLowerCase().includes(q))
           .map((s) => ({
             label: s.title,
             kind: s.category,
-            route: (s.category === 'Sanitization'
-              ? 'cleaning'
-              : s.category === 'Clinical Health'
-                ? 'clinical'
-                : s.title.toLowerCase().includes('plumb')
-                  ? 'plumbing'
-                  : 'services') as PublicRoute,
+            route: (s.category === 'Education & Tuition'
+              ? 'education'
+              : s.category === 'Sanitization'
+                ? 'cleaning'
+                : s.category === 'Clinical Health'
+                  ? 'clinical'
+                  : s.title.toLowerCase().includes('plumb')
+                    ? 'plumbing'
+                    : 'services') as PublicRoute,
           })),
         ...providers
           .filter((p) => (p.name + ' ' + p.specialty + ' ' + p.city).toLowerCase().includes(q))
@@ -125,10 +139,21 @@ export function PubHeader({
       ].slice(0, 6)
     : [];
 
-  const homeServices = services.filter((s) => s.category !== 'Clinical Health').slice(0, 4);
-  const healthServices = services.filter((s) => s.category === 'Clinical Health').slice(0, 4);
+  const homeServices = services
+    .filter((s) => s.category === 'Home Care' || s.category === 'Sanitization')
+    .slice(0, 4);
+  const eduAndHealthServices = [
+    ...services.filter((s) => s.category === 'Education & Tuition').slice(0, 3),
+    ...services.filter((s) => s.category === 'Clinical Health').slice(0, 2),
+  ];
 
   const tradeStudioRoutes = [
+    {
+      route: 'education' as PublicRoute,
+      Icon: GraduationCap,
+      name: 'Education, Quran & Tutors',
+      tag: 'Online & home tuition',
+    },
     {
       route: 'cleaning' as PublicRoute,
       Icon: Sparkles,
@@ -145,7 +170,7 @@ export function PubHeader({
       route: 'clinical' as PublicRoute,
       Icon: HeartPulse,
       name: 'Doctor & Clinical Care',
-      tag: 'Live ECG & home triage',
+      tag: 'Live ECG & beauticians',
     },
     {
       route: 'packages' as PublicRoute,
@@ -161,7 +186,7 @@ export function PubHeader({
     },
   ];
 
-  const servicesSubRoutes: PublicRoute[] = ['services', 'cleaning', 'plumbing', 'clinical'];
+  const servicesSubRoutes: PublicRoute[] = ['services', 'education', 'cleaning', 'plumbing', 'clinical'];
 
   return (
     <div className="sticky top-0 z-50 px-3 sm:px-5 pt-2.5 pb-1 pointer-events-none">
@@ -259,20 +284,79 @@ export function PubHeader({
               <Sparkles className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => go('login')}
-              className="hidden md:inline-flex items-center text-[11px] xl:text-xs font-bold px-3 py-1.5 rounded-full glass-pill-light text-ink hover:border-wine transition whitespace-nowrap shrink-0"
-            >
-              Log in
-            </button>
+            <div className="hidden md:block relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMegaOpen(false);
+                  setPortalMenuOpen((v) => !v);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] xl:text-xs font-bold px-3 py-1.5 rounded-full glass-pill-light text-ink hover:border-wine transition whitespace-nowrap shrink-0"
+              >
+                <span>Portals</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${portalMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {portalMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.16 }}
+                    onMouseLeave={() => setPortalMenuOpen(false)}
+                    className="absolute right-0 mt-2.5 w-64 rounded-2xl glass-nav-scrolled text-ink p-2.5 shadow-2xl border border-ink/10 z-50"
+                  >
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-ink/50">
+                      Sign In By Role
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => go('customer-login')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold hover:bg-wine hover:text-cream transition"
+                    >
+                      <UserCheck className="w-4 h-4 shrink-0" />
+                      <div>
+                        <div>Customer Login</div>
+                        <div className="text-[10px] opacity-65 font-normal">Bookings, tutors &amp; wallet</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => go('provider-login')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold hover:bg-wine hover:text-cream transition"
+                    >
+                      <Briefcase className="w-4 h-4 shrink-0" />
+                      <div>
+                        <div>Service Provider Login</div>
+                        <div className="text-[10px] opacity-65 font-normal">Jobs, schedule &amp; earnings</div>
+                      </div>
+                    </button>
+                    <div className="my-1.5 border-t border-ink/10" />
+                    <button
+                      type="button"
+                      onClick={() => go('admin-login')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-bold bg-ink/5 hover:bg-ink hover:text-cream transition"
+                    >
+                      <Lock className="w-4 h-4 shrink-0 text-wine" />
+                      <div>
+                        <div>Admin Portal</div>
+                        <div className="text-[10px] opacity-65 font-normal">Restricted governance login</div>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             <button
               type="button"
               onClick={() => go('register')}
               className="hidden sm:inline-flex items-center text-[11px] xl:text-xs font-bold px-3 xl:px-3.5 py-1.5 rounded-full bg-wine text-cream shadow-md hover:bg-wined transition whitespace-nowrap shrink-0"
             >
-              Get started
+              Sign up
             </button>
 
             <button
@@ -351,13 +435,13 @@ export function PubHeader({
 
                 <div className="col-span-3">
                   <div className="text-[11px] tracking-widest text-wine font-bold mb-3 uppercase">
-                    CLINICAL HEALTH
+                    EDUCATION &amp; CLINICAL
                   </div>
-                  {healthServices.map((s) => (
+                  {eduAndHealthServices.map((s) => (
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => go('clinical')}
+                      onClick={() => go(s.category === 'Education & Tuition' ? 'education' : 'clinical')}
                       className="flex w-full items-center gap-2.5 py-2 px-2.5 rounded-xl hover:bg-white/70 text-left text-sm transition"
                     >
                       <span className="text-wine shrink-0">
@@ -473,7 +557,7 @@ export function PubHeader({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-ink/10">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-ink/10">
                   <button
                     type="button"
                     onClick={() => {
@@ -488,28 +572,31 @@ export function PubHeader({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      window.dispatchEvent(new Event('sahulat-bot'));
-                    }}
-                    className="inline-flex items-center justify-center gap-1 py-2.5 rounded-xl bg-wine/10 text-wine text-xs font-bold"
+                    onClick={() => go('customer-login')}
+                    className="py-2.5 rounded-xl bg-white/80 border border-ink/15 text-ink text-xs font-bold"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>AI Help</span>
+                    Customer Login
                   </button>
                   <button
                     type="button"
-                    onClick={() => go('login')}
+                    onClick={() => go('provider-login')}
                     className="py-2.5 rounded-xl bg-white/80 border border-ink/15 text-ink text-xs font-bold"
                   >
-                    Log in
+                    Provider Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go('admin-login')}
+                    className="py-2.5 rounded-xl bg-ink text-cream text-xs font-bold"
+                  >
+                    Admin Portal
                   </button>
                   <button
                     type="button"
                     onClick={() => go('register')}
-                    className="py-2.5 rounded-xl bg-wine text-cream text-xs font-bold shadow"
+                    className="col-span-2 sm:col-span-1 py-2.5 rounded-xl bg-wine text-cream text-xs font-bold shadow"
                   >
-                    Get started
+                    Sign up
                   </button>
                 </div>
               </div>
@@ -594,6 +681,7 @@ const PORTAL_ICON_COMPONENTS = {
   bookings: Ticket,
   passport: FileCheck2,
   wallet: Wallet,
+  complaints: MessageSquareWarning,
   dash: LayoutGrid,
   jobs: Briefcase,
   earn: DollarSign,
@@ -602,8 +690,10 @@ const PORTAL_ICON_COMPONENTS = {
   users: Users,
   allb: Ticket,
   svcs: FolderKanban,
+  reviews: Star,
   finance: Landmark,
   audit: Lock,
+  edu: BookOpen,
 };
 
 export function PortalNav({

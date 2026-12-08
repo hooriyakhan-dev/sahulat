@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { api } from './lib/api';
@@ -11,7 +11,7 @@ import type {
   ServiceItem,
   WalletTransaction,
 } from './types/sahulat';
-import { AuthPage } from './components/AuthPage';
+import { AuthPage, type AuthPortalMode } from './components/AuthPage';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { Footer } from './components/Footer';
 import { PortalNav, PubHeader, type PublicRoute } from './components/Header';
@@ -29,6 +29,7 @@ import type { TradeTheme } from './components/TradeAnimations';
 import {
   CleaningStudioPage,
   ClinicalStudioPage,
+  EducationStudioPage,
   PlumbingStudioPage,
   SmartBundlePage,
   TrackOrderPage,
@@ -37,8 +38,52 @@ import { WorkspacePortal } from './components/WorkspacePortal';
 
 gsap.registerPlugin(ScrollTrigger);
 
+const ROUTE_PATHS: Record<PublicRoute, string> = {
+  home: '/',
+  services: '/services',
+  education: '/education',
+  cleaning: '/cleaning',
+  plumbing: '/plumbing',
+  clinical: '/clinical',
+  packages: '/packages',
+  track: '/track',
+  providers: '/providers',
+  pricing: '/pricing',
+  about: '/about',
+  help: '/help',
+  login: '/login',
+  register: '/register',
+  'customer-login': '/customer-login',
+  'customer-register': '/customer-register',
+  'provider-login': '/provider-login',
+  'provider-register': '/provider-register',
+  'admin-login': '/admin-login',
+  'admin-register': '/admin-register',
+};
+
+function pathToRoute(pathname: string): PublicRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const entry = (Object.entries(ROUTE_PATHS) as Array<[PublicRoute, string]>).find(
+    ([, p]) => p === clean
+  );
+  return entry ? entry[0] : 'home';
+}
+
+const AUTH_ROUTES = new Set<PublicRoute>([
+  'login',
+  'register',
+  'customer-login',
+  'customer-register',
+  'provider-login',
+  'provider-register',
+  'admin-login',
+  'admin-register',
+]);
+
 export default function App() {
-  const [pub, setPub] = useState<PublicRoute>('home');
+  const [pub, setPubState] = useState<PublicRoute>(() =>
+    typeof window !== 'undefined' ? pathToRoute(window.location.pathname) : 'home'
+  );
   const [pg, setPg] = useState<string>('home');
   const [city, setCity] = useState<string>('All');
 
@@ -46,6 +91,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [envPasscodeActive, setEnvPasscodeActive] = useState(false);
 
   // Live API Data
   const [services, setServices] = useState<ServiceItem[]>([]);
@@ -68,6 +114,37 @@ export default function App() {
 
   const firstRenderRef = useRef(true);
 
+  // Navigate public route with URL history sync (supports browser Back/Forward)
+  const navigatePub = useCallback((next: PublicRoute) => {
+    setPubState(next);
+    if (typeof window !== 'undefined') {
+      const nextPath = ROUTE_PATHS[next] || '/';
+      const currentClean = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (currentClean !== nextPath) {
+        window.history.pushState({ pub: next }, '', nextPath);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPubState(pathToRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Synchronous Scroll-to-Top before paint whenever route, portal tab, or session changes
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pub, pg, user?.id]);
+
   const handleSelectTradeTheme = useCallback((next: TradeTheme) => {
     setServiceTheme(next);
     setHeroReplayKey((k) => k + 1);
@@ -80,6 +157,7 @@ export default function App() {
     if (theme === 'beauty') return SAHULAT_IMAGES.facial;
     if (theme === 'carpentry') return SAHULAT_IMAGES.carpenter;
     if (theme === 'electrical') return SAHULAT_IMAGES.elec;
+    if (theme === 'education') return SAHULAT_IMAGES.eduQuranMadrasa;
     return SAHULAT_IMAGES.glassBanner;
   };
 
@@ -102,6 +180,7 @@ export default function App() {
       setServices(svcRes.services);
       setProviders(provRes.providers);
       setNeedsAdminSetup(bootRes.needsAdminSetup);
+      setEnvPasscodeActive(bootRes.envPasscodeActive);
       if (cfgRes.whatsappNumber) {
         setWhatsappNumber(cfgRes.whatsappNumber);
       }
@@ -202,42 +281,39 @@ export default function App() {
     setNotifications([]);
     setAdminData(null);
     setWalletData({ balance: 0, transactions: [] });
-    setPub('home');
-    window.scrollTo(0, 0);
+    navigatePub('home');
   };
 
   // Public Guest Shell
   if (!user || !token) {
     const askAuth = () => {
-      setPub('login');
-      window.scrollTo(0, 0);
+      navigatePub('customer-login');
     };
 
     const triggerEmergencyFlow = () => {
-      setPub('services');
+      navigatePub('services');
       setEmergencyTriggerKey((k) => k + 1);
-      window.scrollTo(0, 0);
       showToast('Emergency 60m Dispatch selected — choose any service below or tap Request Emergency Service.');
     };
 
     const renderPublicView = () => {
       switch (pub) {
         case 'home':
-          return <LandingPage setPub={setPub} onEmergency={triggerEmergencyFlow} />;
+          return <LandingPage setPub={navigatePub} onEmergency={triggerEmergencyFlow} />;
         case 'services':
           return (
             <div>
               <PageHero
                 title="Services"
-                sub="Home repairs, deep sanitization, beauticians, and in-home clinical care — switch trade physics below."
+                sub="Home repairs, deep sanitization, clinical care, beauty, and education & Quran tuition — switch trade physics below."
                 img={getThemeHeroImg(serviceTheme)}
                 theme={serviceTheme}
                 replayKey={heroReplayKey}
                 onReplay={() => setHeroReplayKey((k) => k + 1)}
                 gallery={[
                   { src: SAHULAT_IMAGES.doctorVitals, label: 'Doctors & Vitals', role: 'PMDC Clinic' },
+                  { src: SAHULAT_IMAGES.eduQuranMadrasa, label: 'Quran & Madrasa', role: 'Home & Online' },
                   { src: SAHULAT_IMAGES.beautyBridal, label: 'Beautician Suite', role: 'Bridal & Facial' },
-                  { src: SAHULAT_IMAGES.plumbingGeyser, label: 'Plumbing & RO', role: 'Geyser & Leak' },
                   { src: SAHULAT_IMAGES.cleaningSofa, label: '160°C Cleaning', role: 'Sofa & Kitchen' },
                 ]}
               />
@@ -258,6 +334,20 @@ export default function App() {
                 />
               </main>
             </div>
+          );
+        case 'education':
+          return (
+            <EducationStudioPage
+              services={services}
+              providers={providers}
+              user={null}
+              token={null}
+              city={city}
+              walletBalance={0}
+              onRequireAuth={askAuth}
+              onBookingCreated={() => {}}
+              onToast={showToast}
+            />
           );
         case 'cleaning':
           return (
@@ -324,38 +414,46 @@ export default function App() {
               services={services}
               city={city}
               setCity={setCity}
-              setPub={setPub}
+              setPub={navigatePub}
             />
           );
         case 'pricing':
-          return <PricingPage setPub={setPub} />;
+          return <PricingPage setPub={navigatePub} />;
         case 'about':
           return <AboutPage />;
         case 'help':
           return <HelpPage />;
         case 'login':
         case 'register':
+        case 'customer-login':
+        case 'customer-register':
+        case 'provider-login':
+        case 'provider-register':
+        case 'admin-login':
+        case 'admin-register':
           return (
             <AuthPage
-              initialMode={pub}
+              initialMode={pub as AuthPortalMode}
               needsAdminSetup={needsAdminSetup}
+              envPasscodeActive={envPasscodeActive}
               services={services}
+              onNavigate={navigatePub}
               onAuthenticated={handleAuthenticated}
             />
           );
         default:
-          return <LandingPage setPub={setPub} />;
+          return <LandingPage setPub={navigatePub} onEmergency={triggerEmergencyFlow} />;
       }
     };
 
-    const isAuthRoute = pub === 'login' || pub === 'register';
+    const isAuthRoute = AUTH_ROUTES.has(pub);
 
     return (
       <div className="min-h-screen bg-cream text-ink">
         <SvgDefs />
         <PubHeader
           pub={pub}
-          setPub={setPub}
+          setPub={navigatePub}
           services={services}
           providers={providers}
           city={city}
@@ -363,15 +461,16 @@ export default function App() {
           onEmergency={triggerEmergencyFlow}
         />
         {renderPublicView()}
-        {!isAuthRoute && <Footer setPub={setPub} />}
+        {!isAuthRoute && <Footer setPub={navigatePub} />}
         <SahulatConcierge
           services={services}
-          onRecommendService={(_svc, emergency) => {
+          onRecommendService={(svc, emergency) => {
             if (emergency) {
               triggerEmergencyFlow();
+            } else if (svc?.category === 'Education & Tuition') {
+              navigatePub('education');
             } else {
-              setPub('services');
-              window.scrollTo(0, 0);
+              navigatePub('services');
             }
           }}
         />
@@ -393,6 +492,7 @@ export default function App() {
       ['bookings', 'My Bookings'],
       ['passport', 'Service Passport'],
       ['wallet', 'Wallet'],
+      ['complaints', 'Complaints'],
       ['notifs', 'Notifications'],
       ['prof', 'Profile'],
     ],
@@ -400,6 +500,7 @@ export default function App() {
       ['dash', 'Dashboard'],
       ['jobs', 'Job Requests'],
       ['earn', 'Earnings'],
+      ['reviews', 'Reviews'],
       ['verify', 'Verification'],
       ['notifs', 'Notifications'],
       ['prof', 'Profile'],
@@ -410,6 +511,8 @@ export default function App() {
       ['users', 'Customers'],
       ['allb', 'Dispatch'],
       ['svcs', 'Services'],
+      ['complaints', 'Complaints'],
+      ['reviews', 'Reviews'],
       ['finance', 'Finance'],
       ['audit', 'Audit'],
       ['notifs', 'Notifications'],
@@ -463,9 +566,9 @@ export default function App() {
         onReplay={() => setHeroReplayKey((k) => k + 1)}
         gallery={[
           { src: SAHULAT_IMAGES.doctorVitals, label: 'Clinic & RN', role: 'PMDC Verified' },
+          { src: SAHULAT_IMAGES.eduQuranMadrasa, label: 'Education & Quran', role: 'Home & Online' },
           { src: SAHULAT_IMAGES.beautyBridal, label: 'Beautician', role: 'Home Studio' },
           { src: SAHULAT_IMAGES.plumbingGeyser, label: 'Plumbing & RO', role: '60m Dispatch' },
-          { src: SAHULAT_IMAGES.electricalSolar, label: 'Electrical & Solar', role: 'UPS & HVAC' },
         ]}
       />
 

@@ -12,7 +12,9 @@ export function buildWhatsAppUrl(
   booking?: BookingRecord | null,
   customerName?: string
 ): string {
-  const digits = whatsappNumber.replace(/\D/g, '') || '923001234567';
+  let digits = whatsappNumber.replace(/\D/g, '') || '923001234567';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (/^03\d{9}$/.test(digits)) digits = `92${digits.slice(1)}`;
   let text = 'Assalam o Alaikum Sahulat Desk! I need help with a booking or service quote.';
 
   if (booking) {

@@ -3,7 +3,11 @@ import type {
   ApprovalStatus,
   BookingRecord,
   BookingStatus,
+  ComplaintCategory,
+  ComplaintRecord,
+  ComplaintStatus,
   ConciergeResponse,
+  EducationClassMode,
   NotificationItem,
   PaymentMethod,
   PublicProvider,
@@ -13,6 +17,7 @@ import type {
   ServiceItem,
   ServicePassportRecord,
   UrgencyLevel,
+  UserRole,
   WalletTransaction,
 } from '../types/sahulat';
 
@@ -77,6 +82,21 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  registerAdmin: (payload: {
+    name: string;
+    email: string;
+    phone?: string;
+    password: string;
+    city?: string;
+    adminPasscode?: string;
+    otpChallengeId?: string;
+    demoOtp?: string;
+  }) =>
+    request<{ token: string; user: PublicUser }>('/auth/admin/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   register: (payload: {
     name: string;
     email: string;
@@ -85,6 +105,8 @@ export const api = {
     role: 'customer' | 'provider';
     city: string;
     specialty?: string;
+    subjects?: string[];
+    classModes?: EducationClassMode[];
     cnic?: string;
     otpChallengeId?: string;
     demoOtp?: string;
@@ -97,10 +119,22 @@ export const api = {
   login: (payload: {
     email: string;
     password: string;
+    expectedRole?: UserRole;
     otpChallengeId?: string;
     demoOtp?: string;
   }) =>
     request<{ token: string; user: PublicUser }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminLogin: (payload: {
+    email: string;
+    password: string;
+    otpChallengeId?: string;
+    demoOtp?: string;
+  }) =>
+    request<{ token: string; user: PublicUser }>('/auth/admin/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -277,6 +311,10 @@ export const api = {
       isEmergency?: boolean;
       scopeUnits?: number;
       addons?: string[];
+      classMode?: EducationClassMode;
+      subjectFocus?: string;
+      schedulePreference?: string;
+      gradeOrLevel?: string;
       payMethod: PaymentMethod;
       scheduledDate: string;
       scheduledSlot: string;
@@ -394,6 +432,45 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) },
       token
     ),
+
+  listComplaints: (token: string) =>
+    request<{ complaints: ComplaintRecord[] }>('/complaints', {}, token),
+
+  createComplaint: (
+    token: string,
+    payload: {
+      category: ComplaintCategory;
+      subject: string;
+      description: string;
+      bookingId?: string;
+    }
+  ) =>
+    request<{ complaint: ComplaintRecord }>(
+      '/complaints',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  updateAdminComplaint: (
+    token: string,
+    id: string,
+    payload: { status: ComplaintStatus; adminResolution?: string }
+  ) =>
+    request<{ complaint: ComplaintRecord }>(
+      `/admin/complaints/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      token
+    ),
+
+  deleteAdminReview: (token: string, id: string) =>
+    request<{ ok: boolean; id: string }>(
+      `/admin/reviews/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      token
+    ),
+
+  listProviderReviews: (token: string) =>
+    request<{ reviews: ReviewRecord[] }>('/provider/reviews', {}, token),
 
   askConcierge: (message: string, history: Array<{ role: 'user' | 'assistant'; text: string }>) =>
     request<ConciergeResponse>('/ai/chat', {

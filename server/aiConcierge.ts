@@ -10,6 +10,7 @@ export interface ConciergeResult {
   reply: string;
   recommendedServiceId: string;
   suggestedAction: 'none' | 'book_service' | 'open_portal' | 'emergency_dispatch';
+  engine?: 'gemini' | 'local';
 }
 
 function normalizeResult(
@@ -53,9 +54,9 @@ function buildSystemInstruction(services: ServiceItem[]): string {
 
 STRICT SCOPE RULE:
 - You may ONLY discuss topics directly related to Sahulat:
-  1. Services across Home Care, Clinical Health, and Sanitization.
-  2. Transparent PKR Pricing Calculator: base rate, unit/room scaling, optional add-ons, Priority (+25%), Emergency 60-Min Dispatch (+50%), Smart Bundles (up to 15% off), and promo codes (SAHULAT10 for 10% off any booking, FIRSTCARE for Rs 300 off Clinical Health, CLEAN20 for 20% off Sanitization).
-  3. Booking Help, Rescheduling & Cancellation: scheduling dates/slots, rescheduling pending/confirmed bookings, cancelling before work starts with automatic Sahulat Wallet refunds, and payment methods (Sahulat Wallet, JazzCash, Easypaisa, Cash).
+  1. Services across Home Care, Clinical Health, Sanitization, and Education & Tuition (Home Tutors, Online Tuition, Physical Tuition, Madrasa Education, Quran Teaching & Tajweed, Islamic Studies, School Subjects, Math, Science & English).
+  2. Transparent PKR Pricing Calculator: base rate, unit/room scaling, optional add-ons, Priority (+25%), Emergency 60-Min Dispatch (+50%), Smart Bundles (up to 15% off), and promo codes (SAHULAT10 for 10% off any booking, FIRSTCARE for Rs 300 off Clinical Health, CLEAN20 for 20% off Sanitization, EDU20 for 20% off Education & Tuition).
+  3. Booking Help, Rescheduling & Cancellation: scheduling dates/slots (plus online vs physical class mode for education), rescheduling pending/confirmed bookings, cancelling before work starts with automatic Sahulat Wallet refunds, and payment methods (Sahulat Wallet, JazzCash, Easypaisa, Cash).
   4. Booking Tracking & PIN Handover: real-time status polling (Pending -> Confirmed -> On the Way -> In Progress -> Completed / Cancelled) via SHL-XXXXX reference codes, 4-digit Verification PIN, and 30-day Warranty Certificates.
   5. Sahulat Service Passport & Reviews: automatic Service Passport history with work summaries, optional before/after photos, relevant maintenance reminders, and 5-star ratings/reviews unlocked after completion.
   6. Demo OTP Verification & WhatsApp Support: 6-digit Demo OTP login/signup verification and direct WhatsApp dispatch desk contact.
@@ -127,7 +128,7 @@ async function askWithGemini(
       const rawText = (response.text ?? '').trim();
       if (!rawText) continue;
       const parsed = JSON.parse(rawText) as Partial<ConciergeResult>;
-      return normalizeResult(parsed, services);
+      return { ...normalizeResult(parsed, services), engine: 'gemini' };
     } catch (err) {
       lastError = err;
     }
@@ -143,7 +144,7 @@ function localFallbackReply(userMessage: string, services: ServiceItem[]): Conci
   const q = userMessage.toLowerCase().trim();
 
   const hasSahulatTopic =
-    /\b(sahulat|book|booking|bookings|track|tracking|tracker|order|status|shl-\d+|service|services|clean|cleaning|sanitiz\w*|steam|brush|sofa|pest|plumb\w*|pipe|leak|geyser|ro water|ro filter|reverse osmosis|electr\w*|ac repair|hvac|inverter|ups|wiring|carpent\w*|lock|cabinet|paint\w*|wall|appliance|fridge|washer|nurse|nursing|doctor|clinical|facial|vitals|iv|physio\w*|elder|lab|phlebotomy|blood|wallet|refund|jazzcash|easypaisa|cash|promo|voucher|discount|sahulat10|clean20|firstcare|verify|verification|otp|cnic|pin|warranty|passport|reminder|review|rating|provider|specialist|bundle|package|price|pricing|calculator|estimate|rates?|pkr|rs|karachi|lahore|islamabad|cancel|reschedule|emergency|urgent|whatsapp)\b/i.test(
+    /\b(sahulat|book|booking|bookings|track|tracking|tracker|order|status|shl-\d+|service|services|clean|cleaning|sanitiz\w*|steam|brush|sofa|pest|plumb\w*|pipe|leak|geyser|ro water|ro filter|reverse osmosis|electr\w*|ac repair|hvac|inverter|ups|wiring|carpent\w*|lock|cabinet|paint\w*|wall|appliance|fridge|washer|nurse|nursing|doctor|clinical|facial|vitals|iv|physio\w*|elder|lab|phlebotomy|blood|edu\w*|tutor\w*|tuition|quran|qari|qariah|hifz|nazra|tajweed|madrasa|islamic|arabic|math|mathematics|science|physics|chemistry|biology|english|school|o-?level|a-?level|matric|online class|home tutor|wallet|refund|jazzcash|easypaisa|cash|promo|voucher|discount|sahulat10|clean20|firstcare|edu20|verify|verification|otp|cnic|pin|warranty|passport|reminder|review|rating|provider|specialist|bundle|package|price|pricing|calculator|estimate|rates?|pkr|rs|karachi|lahore|islamabad|cancel|reschedule|emergency|urgent|whatsapp)\b/i.test(
       q
     );
 
@@ -235,6 +236,14 @@ function localFallbackReply(userMessage: string, services: ServiceItem[]): Conci
     regex.test(q) ? services.find(predicate) : undefined;
 
   const matched =
+    matchService(/\b(quran|qari|qariah|tajweed|nazra)\b/i, (s) => s.title.toLowerCase().includes('quran')) ||
+    matchService(/\b(madrasa|hifz|hafiz|alima)\b/i, (s) => s.title.toLowerCase().includes('madrasa')) ||
+    matchService(/\b(islamic|arabic|seerah|fiqh|dua)\b/i, (s) => s.title.toLowerCase().includes('islamic')) ||
+    matchService(/\b(online tuition|online class|virtual)\b/i, (s) => s.title.toLowerCase().includes('online tuition')) ||
+    matchService(
+      /\b(tutor\w*|tuition|math|mathematics|science|physics|chemistry|english|school|o-?level|matric)\b/i,
+      (s) => s.category === 'Education & Tuition'
+    ) ||
     matchService(
       /\b(plumb\w*|pipe|leak|geyser|ro water|ro filter|reverse osmosis|water motor)\b/i,
       (s) => s.title.toLowerCase().includes('plumb')
@@ -296,9 +305,15 @@ export async function askSahulatConcierge(
     try {
       return await askWithGemini(geminiKey, systemInstruction, prompt, services);
     } catch (err) {
-      console.warn('[Sahulat AI] Gemini unavailable or quota exceeded, using local fallback:', (err as Error).message);
+      const msg = (err as Error).message || '';
+      if (/API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg)) {
+        throw new Error(
+          'Your GEMINI_API_KEY in .env was rejected by Google Gemini. Please double-check the key in .env and restart the server.'
+        );
+      }
+      console.warn('[Sahulat AI] Gemini unavailable or quota reached, using local fallback:', msg);
     }
   }
 
-  return localFallbackReply(userMessage, services);
+  return { ...localFallbackReply(userMessage, services), engine: 'local' };
 }

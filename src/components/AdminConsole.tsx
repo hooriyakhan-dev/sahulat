@@ -14,6 +14,7 @@ import {
   Lock,
   MapPin,
   Megaphone,
+  MessageSquareWarning,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -33,8 +34,11 @@ import { api } from '../lib/api';
 import type {
   AdminOverviewData,
   ApprovalStatus,
+  AuditLogEntry,
   BookingRecord,
   BookingStatus,
+  ComplaintRecord,
+  ComplaintStatus,
   PublicUser,
   ServiceCategory,
   ServiceItem,
@@ -79,6 +83,10 @@ const STATUS_SURFACE: Record<string, string> = {
   cancelled: 'bg-ink/10 text-ink/70 border-ink/15',
   approved: 'bg-emerald-600/15 text-emerald-900 border-emerald-600/30',
   suspended: 'bg-red-600/15 text-red-900 border-red-600/30',
+  open: 'bg-amber-500/15 text-amber-900 border-amber-500/30',
+  investigating: 'bg-sky-500/15 text-sky-900 border-sky-500/30',
+  resolved: 'bg-emerald-600/15 text-emerald-900 border-emerald-600/30',
+  dismissed: 'bg-ink/10 text-ink/70 border-ink/15',
 };
 
 function StatusTag({ status, label }: { status: string; label?: string }) {
@@ -129,6 +137,8 @@ const ADMIN_SECTIONS = [
   { id: 'users', label: 'Customers', Icon: Users },
   { id: 'allb', label: 'Dispatch', Icon: Ticket },
   { id: 'svcs', label: 'Services', Icon: FolderKanban },
+  { id: 'complaints', label: 'Complaints', Icon: MessageSquareWarning },
+  { id: 'reviews', label: 'Reviews & Categories', Icon: Star },
   { id: 'finance', label: 'Finance & Broadcast', Icon: Landmark },
   { id: 'audit', label: 'Security Audit', Icon: Lock },
 ] as const;
@@ -190,9 +200,15 @@ export function AdminConsole({
   const [broadcastAudience, setBroadcastAudience] = useState<'all' | 'customer' | 'provider'>('all');
   const [broadcastMsg, setBroadcastMsg] = useState('');
 
+  // Complaints & Reviews moderation state
+  const [compFilter, setCompFilter] = useState<'all' | ComplaintStatus>('all');
+  const [compStatusDrafts, setCompStatusDrafts] = useState<Record<string, ComplaintStatus>>({});
+  const [compNoteDrafts, setCompNoteDrafts] = useState<Record<string, string>>({});
+  const [confirmDeleteReviewId, setConfirmDeleteReviewId] = useState<string | null>(null);
+
   // Audit filters
   const [auditRoleFilter, setAuditRoleFilter] = useState<'all' | 'admin' | 'provider' | 'customer'>('all');
-  const [auditTargetFilter, setAuditTargetFilter] = useState<'all' | 'booking' | 'service' | 'user' | 'wallet' | 'auth'>('all');
+  const [auditTargetFilter, setAuditTargetFilter] = useState<'all' | AuditLogEntry['targetType']>('all');
 
   const runAction = async (id: string, fn: () => Promise<void>) => {
     setBusyId(id);
@@ -257,7 +273,12 @@ export function AdminConsole({
     if (adminData.categoryBreakdown && cityFilter === 'All') {
       return adminData.categoryBreakdown;
     }
-    const cats: ServiceCategory[] = ['Home Care', 'Clinical Health', 'Sanitization'];
+    const cats: ServiceCategory[] = [
+      'Home Care',
+      'Clinical Health',
+      'Sanitization',
+      'Education & Tuition',
+    ];
     return cats.map((category) => {
       const catBooks = cityScopedBookings.filter((b) => b.serviceCategory === category);
       const completed = catBooks.filter((b) => b.status === 'completed');
@@ -319,7 +340,9 @@ export function AdminConsole({
                 ? adminData.kpis.pendingProviders
                 : id === 'allb'
                   ? adminData.kpis.activeJobs
-                  : 0;
+                  : id === 'complaints'
+                    ? adminData.kpis.openComplaints || 0
+                    : 0;
             return (
               <button
                 key={id}
@@ -590,7 +613,7 @@ export function AdminConsole({
                           Service Division Performance
                         </h3>
                         <p className="text-xs text-ink/60">
-                          Comparison across Home Care, Clinical Health &amp; Sanitization
+                          Comparison across Home Care, Clinical Health, Sanitization &amp; Education &amp; Tuition
                         </p>
                       </div>
                       <div className="flex items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
@@ -1265,6 +1288,7 @@ export function AdminConsole({
                       <option value="Home Care">Home Care</option>
                       <option value="Clinical Health">Clinical Health</option>
                       <option value="Sanitization">Sanitization</option>
+                      <option value="Education & Tuition">Education &amp; Tuition</option>
                     </select>
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -1321,8 +1345,8 @@ export function AdminConsole({
                     <h3 className="font-display font-bold text-lg">
                       Catalog Governance ({adminData.services.length})
                     </h3>
-                    <div className="flex items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
-                      {(['All', 'Home Care', 'Clinical Health', 'Sanitization'] as const).map((cat) => (
+                    <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
+                      {(['All', 'Home Care', 'Clinical Health', 'Sanitization', 'Education & Tuition'] as const).map((cat) => (
                         <button
                           key={cat}
                           type="button"
@@ -1640,6 +1664,298 @@ export function AdminConsole({
             )}
 
             {/* ===================================================== */}
+            {/* 6B. COMPLAINTS & DISPUTE RESOLUTION                   */}
+            {/* ===================================================== */}
+            {pg === 'complaints' && (
+              <GlassPanel>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h3 className="font-display font-bold text-xl">Customer Complaints &amp; Dispute Queue</h3>
+                    <p className="text-xs text-ink/60">
+                      Investigate bookings, respond with admin resolution notes, and close disputes
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
+                    {(['all', 'open', 'investigating', 'resolved', 'dismissed'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setCompFilter(st)}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition whitespace-nowrap ${
+                          compFilter === st ? 'bg-wine text-cream' : 'text-ink/70 hover:text-wine'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {(() => {
+                  const list: ComplaintRecord[] = (adminData.complaints || []).filter((c) => {
+                    const matchStatus = compFilter === 'all' || c.status === compFilter;
+                    const text = `${c.referenceCode} ${c.subject} ${c.description} ${c.customerName} ${c.bookingReference || ''}`.toLowerCase();
+                    return matchStatus && (!q || text.includes(q));
+                  });
+
+                  if (list.length === 0) {
+                    return (
+                      <div className="py-10 text-center text-xs text-ink/55">
+                        No complaints matching this filter.
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-3.5">
+                      {list.map((c) => {
+                        const draftStatus = compStatusDrafts[c.id] || c.status;
+                        const draftNote =
+                          compNoteDrafts[c.id] !== undefined
+                            ? compNoteDrafts[c.id]
+                            : c.adminResolution || '';
+                        return (
+                          <div
+                            key={c.id}
+                            className="rounded-2xl border border-ink/12 bg-white/75 p-4 space-y-3"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-mono text-xs font-bold text-wine bg-wine/10 px-2.5 py-0.5 rounded-full">
+                                    {c.referenceCode}
+                                  </span>
+                                  <span className="text-xs font-bold text-ink/60 capitalize">
+                                    {c.category.replace('_', ' ')}
+                                  </span>
+                                  {c.bookingReference && (
+                                    <span className="font-mono text-[11px] bg-cream border border-ink/10 px-2 py-0.5 rounded-md">
+                                      Ref: {c.bookingReference}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="font-display font-bold text-base text-ink mt-1.5">
+                                  {c.subject}
+                                </h4>
+                                <div className="text-xs text-ink/55 mt-0.5">
+                                  Customer: <b>{c.customerName}</b>
+                                  {c.providerName ? ` · Provider: ${c.providerName}` : ''} ·{' '}
+                                  {new Date(c.createdAt).toLocaleString()}
+                                </div>
+                              </div>
+                              <StatusTag status={c.status} />
+                            </div>
+
+                            <p className="text-xs text-ink/80 leading-relaxed bg-cream/60 rounded-xl p-3 border border-ink/10">
+                              {c.description}
+                            </p>
+
+                            <div className="grid sm:grid-cols-12 gap-2.5 items-center pt-1">
+                              <select
+                                value={draftStatus}
+                                onChange={(e) =>
+                                  setCompStatusDrafts((p) => ({
+                                    ...p,
+                                    [c.id]: e.target.value as ComplaintStatus,
+                                  }))
+                                }
+                                className="sm:col-span-3 border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs font-bold"
+                                aria-label={`Status for ${c.referenceCode}`}
+                              >
+                                <option value="open">Open</option>
+                                <option value="investigating">Investigating</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="dismissed">Dismissed</option>
+                              </select>
+                              <input
+                                value={draftNote}
+                                onChange={(e) =>
+                                  setCompNoteDrafts((p) => ({
+                                    ...p,
+                                    [c.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Enter admin resolution note for customer..."
+                                className="sm:col-span-6 border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs"
+                              />
+                              <button
+                                type="button"
+                                disabled={busyId === c.id}
+                                onClick={() =>
+                                  runAction(c.id, async () => {
+                                    await api.updateAdminComplaint(token, c.id, {
+                                      status: draftStatus,
+                                      adminResolution: draftNote.trim() || undefined,
+                                    });
+                                    await onRefreshAll();
+                                    onToast(`${c.referenceCode} updated to ${draftStatus}`);
+                                  })
+                                }
+                                className="sm:col-span-3 bg-wine text-cream font-bold text-xs rounded-xl py-2 px-3"
+                              >
+                                {busyId === c.id ? 'Saving...' : 'Save Resolution'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </GlassPanel>
+            )}
+
+            {/* ===================================================== */}
+            {/* 6C. REVIEWS MODERATION & CATEGORY DIVISIONS           */}
+            {/* ===================================================== */}
+            {pg === 'reviews' && (
+              <div className="space-y-5">
+                <GlassPanel>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="font-display font-bold text-xl">Service Divisions &amp; Category Control</h3>
+                      <p className="text-xs text-ink/60">
+                        All 4 platform verticals with live service counts, order volume &amp; revenue
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPg('svcs')}
+                      className="text-xs font-bold text-wine hover:underline"
+                    >
+                      Open Service Catalog →
+                    </button>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    {categoryBreakdown.map((cat) => (
+                      <div
+                        key={cat.category}
+                        className="rounded-2xl border border-ink/10 bg-white/75 p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-wine uppercase tracking-wider">
+                            {cat.activeServices} Active Services
+                          </div>
+                          <div className="font-display font-extrabold text-lg text-ink mt-1">
+                            {cat.category}
+                          </div>
+                          <div className="text-xs text-ink/65 mt-1 font-mono tabular-nums">
+                            {cat.bookings} bookings · {formatPKR(cat.revenue)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSvcCatFilter(cat.category);
+                            setPg('svcs');
+                          }}
+                          className="text-left text-xs font-bold text-ink hover:text-wine"
+                        >
+                          Manage trades →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </GlassPanel>
+
+                <GlassPanel>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="font-display font-bold text-xl">
+                        Customer Reviews Moderation ({(adminData.reviews || []).length})
+                      </h3>
+                      <p className="text-xs text-ink/60">
+                        Monitor verified ratings across Home Care, Clinical, Sanitization &amp; Education
+                      </p>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const filteredReviews = (adminData.reviews || []).filter((r) => {
+                      const text = `${r.serviceTitle} ${r.customerName} ${r.providerName || ''} ${r.comment}`.toLowerCase();
+                      return !q || text.includes(q);
+                    });
+                    if (filteredReviews.length === 0) {
+                      return (
+                        <p className="py-8 text-center text-xs text-ink/55">
+                          No customer reviews found.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="divide-y divide-ink/10">
+                        {filteredReviews.map((r) => (
+                          <div
+                            key={r.id}
+                            className="py-3.5 flex flex-wrap items-start justify-between gap-3"
+                          >
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="inline-flex items-center gap-0.5 text-amber-500">
+                                  {Array.from({ length: r.rating }).map((_, idx) => (
+                                    <Star key={idx} className="w-3.5 h-3.5 fill-amber-500" />
+                                  ))}
+                                </span>
+                                <span className="font-bold text-xs text-ink">{r.customerName}</span>
+                                <span className="text-xs text-ink/55">on</span>
+                                <span className="font-bold text-xs text-wine">{r.serviceTitle}</span>
+                                {r.providerName && (
+                                  <span className="text-xs text-ink/60">· Pro: {r.providerName}</span>
+                                )}
+                              </div>
+                              <p className="text-xs text-ink/80 italic">&ldquo;{r.comment}&rdquo;</p>
+                              <div className="text-[11px] text-ink/45">
+                                {new Date(r.createdAt).toLocaleString()}
+                              </div>
+                            </div>
+                            <div className="shrink-0">
+                              {confirmDeleteReviewId === r.id ? (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={busyId === r.id}
+                                    onClick={() =>
+                                      runAction(r.id, async () => {
+                                        await api.deleteAdminReview(token, r.id);
+                                        setConfirmDeleteReviewId(null);
+                                        await onRefreshAll();
+                                        onToast('Review removed');
+                                      })
+                                    }
+                                    className="bg-red-700 text-white rounded-lg px-2.5 py-1 text-xs font-bold"
+                                  >
+                                    Confirm Remove
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteReviewId(null)}
+                                    className="text-xs font-bold text-ink/60 px-2"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteReviewId(r.id)}
+                                  className="inline-flex items-center gap-1 border border-red-300 text-red-700 bg-red-50 hover:bg-red-100 rounded-lg px-2.5 py-1 text-xs font-bold"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Remove</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </GlassPanel>
+              </div>
+            )}
+
+            {/* ===================================================== */}
             {/* 7. SECURITY & OWNERSHIP AUDIT TRAIL                   */}
             {/* ===================================================== */}
             {pg === 'audit' && (
@@ -1689,8 +2005,8 @@ export function AdminConsole({
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
-                    {(['all', 'booking', 'service', 'user', 'wallet', 'auth'] as const).map((tgt) => (
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-white/60 border border-ink/10">
+                    {(['all', 'booking', 'service', 'user', 'wallet', 'complaint', 'review', 'auth'] as const).map((tgt) => (
                       <button
                         key={tgt}
                         type="button"
@@ -2077,6 +2393,7 @@ export function AdminConsole({
                       <option value="Home Care">Home Care</option>
                       <option value="Clinical Health">Clinical Health</option>
                       <option value="Sanitization">Sanitization</option>
+                      <option value="Education & Tuition">Education &amp; Tuition</option>
                     </select>
                   </label>
                   <label className="block text-xs font-bold">
@@ -2240,6 +2557,16 @@ export function AdminConsole({
                     {formatPKR(inspectBooking.totalPrice)} ({inspectBooking.payMethod})
                   </span>
                 </div>
+                {(inspectBooking.classMode || inspectBooking.subjectFocus) && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-ink/55 shrink-0">Education Mode</span>
+                    <span className="text-right font-semibold capitalize">
+                      {inspectBooking.classMode || 'Physical'}
+                      {inspectBooking.subjectFocus ? ` · ${inspectBooking.subjectFocus}` : ''}
+                      {inspectBooking.gradeOrLevel ? ` (${inspectBooking.gradeOrLevel})` : ''}
+                    </span>
+                  </div>
+                )}
                 {inspectBooking.notes && (
                   <div className="pt-2 border-t border-ink/10 text-ink/75">
                     <b className="block text-[11px] uppercase text-ink/50">Notes</b>

@@ -9,10 +9,25 @@ export type TradeTheme =
   | 'beauty'
   | 'electrical'
   | 'carpentry'
+  | 'education'
   | 'default';
 
 export function resolveTradeTheme(categoryOrQuery: string): TradeTheme {
   const lower = categoryOrQuery.toLowerCase();
+  if (
+    lower.includes('educat') ||
+    lower.includes('tuition') ||
+    lower.includes('tutor') ||
+    lower.includes('quran') ||
+    lower.includes('madrasa') ||
+    lower.includes('islamic') ||
+    lower.includes('math') ||
+    lower.includes('science') ||
+    lower.includes('english') ||
+    lower.includes('school')
+  ) {
+    return 'education';
+  }
   if (
     lower.includes('beaut') ||
     lower.includes('facial') ||
@@ -259,6 +274,18 @@ export function TradeHeaderAnimation({
           { x: '-6%' },
           { x: '104%', duration: 2.2, ease: 'power2.inOut', repeat: -1, repeatDelay: 0.4 }
         );
+      } else if (theme === 'education') {
+        gsap.fromTo(
+          '.edu-arc',
+          { strokeDashoffset: 380, opacity: 0.4 },
+          { strokeDashoffset: 0, opacity: 0.9, duration: 2.1, ease: 'power2.out', stagger: 0.25 }
+        );
+        gsap.to('.edu-star', {
+          rotate: 360,
+          duration: 18,
+          repeat: -1,
+          ease: 'none',
+        });
       } else {
         gsap.fromTo(
           '.def-brush',
@@ -456,6 +483,42 @@ export function TradeHeaderAnimation({
           >
             <circle cx="32" cy="32" r="10" />
             <path d="M32 10v6M32 48v6M10 32h6M48 32h6M16.5 16.5l4.2 4.2M43.3 43.3l4.2 4.2M47.5 16.5l-4.2 4.2M20.7 43.3l-4.2 4.2" />
+          </svg>
+        </>
+      )}
+
+      {theme === 'education' && (
+        <>
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#5E0B1E]/25 via-transparent to-[#C23A52]/15" />
+          <svg
+            viewBox="0 0 800 180"
+            preserveAspectRatio="none"
+            className="absolute inset-x-0 bottom-0 w-full h-36 opacity-50"
+            fill="none"
+          >
+            <path
+              d="M0 140 Q 200 60 400 120 T 800 75"
+              stroke="#C23A52"
+              strokeWidth="2.5"
+              strokeDasharray="380"
+              className="edu-arc"
+            />
+            <path
+              d="M0 160 Q 220 90 440 140 T 800 105"
+              stroke="#FAF7F1"
+              strokeWidth="1.5"
+              strokeDasharray="380"
+              className="edu-arc"
+            />
+          </svg>
+          <svg
+            viewBox="0 0 80 80"
+            className="edu-star hidden md:block absolute right-12 top-1/2 -translate-y-1/2 w-24 h-24 stroke-gold/30"
+            fill="none"
+            strokeWidth="1.8"
+          >
+            <polygon points="40,6 50,28 74,28 56,44 62,68 40,54 18,68 24,44 6,28 30,28" />
+            <circle cx="40" cy="40" r="14" />
           </svg>
         </>
       )}

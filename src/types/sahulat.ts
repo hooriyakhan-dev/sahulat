@@ -2,7 +2,13 @@ export type UserRole = 'customer' | 'provider' | 'admin';
 
 export type ApprovalStatus = 'approved' | 'pending' | 'suspended';
 
-export type ServiceCategory = 'Home Care' | 'Clinical Health' | 'Sanitization';
+export type ServiceCategory = 'Home Care' | 'Clinical Health' | 'Sanitization' | 'Education & Tuition';
+
+export type EducationClassMode = 'online' | 'physical';
+
+export type ComplaintStatus = 'open' | 'investigating' | 'resolved' | 'dismissed';
+
+export type ComplaintCategory = 'service_quality' | 'provider_conduct' | 'billing' | 'safety' | 'other';
 
 export type UrgencyLevel = 'standard' | 'priority' | 'emergency';
 
@@ -31,6 +37,8 @@ export interface PublicUser {
   role: UserRole;
   approvalStatus: ApprovalStatus;
   specialty?: string;
+  subjects?: string[];
+  classModes?: EducationClassMode[];
   city?: string;
   address?: string;
   emergencyContact?: string;
@@ -46,6 +54,8 @@ export interface PublicProvider {
   id: string;
   name: string;
   specialty: string;
+  subjects?: string[];
+  classModes?: EducationClassMode[];
   city: string;
   approvalStatus: ApprovalStatus;
   rating: number;
@@ -85,6 +95,10 @@ export interface BookingRecord {
   isEmergency?: boolean;
   scopeUnits?: number;
   addons?: string[];
+  classMode?: EducationClassMode;
+  subjectFocus?: string;
+  schedulePreference?: string;
+  gradeOrLevel?: string;
   payMethod: PaymentMethod;
   scheduledDate: string;
   scheduledSlot: string;
@@ -120,6 +134,24 @@ export interface ReviewRecord {
   rating: number;
   comment: string;
   createdAt: string;
+}
+
+export interface ComplaintRecord {
+  id: string;
+  referenceCode: string;
+  bookingId?: string;
+  bookingReference?: string;
+  customerId: string;
+  customerName: string;
+  providerId?: string;
+  providerName?: string;
+  category: ComplaintCategory;
+  subject: string;
+  description: string;
+  status: ComplaintStatus;
+  adminResolution?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MaintenanceReminder {
@@ -176,7 +208,16 @@ export interface AuditLogEntry {
   actorName: string;
   actorRole: UserRole;
   action: string;
-  targetType: 'booking' | 'service' | 'user' | 'auth' | 'wallet' | 'passport' | 'review';
+  targetType:
+    | 'booking'
+    | 'service'
+    | 'user'
+    | 'auth'
+    | 'wallet'
+    | 'passport'
+    | 'review'
+    | 'complaint'
+    | 'category';
   targetId: string;
   details: string;
   createdAt: string;
@@ -212,12 +253,16 @@ export interface AdminOverviewData {
     totalWalletLiability?: number;
     avgOrderValue?: number;
     completionRate?: number;
+    openComplaints?: number;
+    totalReviews?: number;
   };
   cityBreakdown?: AdminCityMetric[];
   categoryBreakdown?: AdminCategoryMetric[];
   providers: PublicUser[];
   customers: PublicUser[];
   services: ServiceItem[];
+  reviews?: ReviewRecord[];
+  complaints?: ComplaintRecord[];
   auditLogs: AuditLogEntry[];
   walletTransactions?: WalletTransaction[];
 }

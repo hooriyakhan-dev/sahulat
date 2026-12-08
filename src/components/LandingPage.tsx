@@ -5,13 +5,16 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
   Check,
   Clock,
   Copy,
   Droplets,
   FileCheck2,
+  GraduationCap,
   Hammer,
   HeartPulse,
+  Laptop,
   Package,
   Plus,
   Radio,
@@ -99,10 +102,10 @@ const SHOWCASE_CARDS = [
   },
   {
     num: '10',
-    title: 'Family Home Care',
-    desc: 'Trusted family-first technicians and home clinicians for everyday peace of mind.',
-    img: SAHULAT_IMAGES.family,
-    route: 'providers' as PublicRoute,
+    title: 'Quran, Madrasa & Home Tutors',
+    desc: 'Online & physical home tuition for Quran Tajweed, Madrasa Hifz, Math, Science & English.',
+    img: SAHULAT_IMAGES.eduQuranMadrasa,
+    route: 'education' as PublicRoute,
   },
 ];
 
@@ -116,6 +119,16 @@ const TRADE_DEMOS = [
     title: '160°C Steam & Brush Sanitization',
     subtitle: 'Move your cursor across this canvas to scrub away surface dust — or launch the Cleaning Studio.',
     img: SAHULAT_IMAGES.clean,
+  },
+  {
+    theme: 'education' as TradeTheme,
+    route: 'education' as PublicRoute,
+    Icon: GraduationCap,
+    label: 'Quran & Tutors',
+    eta: 'Online & Home Visit',
+    title: 'Education, Quran & Madrasa Academy',
+    subtitle: '1-on-1 home tutors, online live tuition, Tajweed Qari/Alima & O-Level Math/Science coaches.',
+    img: SAHULAT_IMAGES.eduQuranMadrasa,
   },
   {
     theme: 'plumbing' as TradeTheme,
@@ -175,6 +188,12 @@ const PROMO_VOUCHERS = [
     benefit: '10% OFF any service',
     detail: 'Valid on Home Care, Plumbing & Electrical',
     route: 'services' as PublicRoute,
+  },
+  {
+    code: 'EDU20',
+    benefit: '20% OFF Tuition & Quran',
+    detail: 'Home Tutors, Online Classes & Madrasa Hifz',
+    route: 'education' as PublicRoute,
   },
   {
     code: 'CLEAN20',
@@ -268,13 +287,15 @@ const REVIEWS = [
 
 const MARQUEE_ITEMS = [
   'Electrician',
+  'Home Tutors',
+  'Quran Teaching',
   'Plumber',
+  'Online Tuition',
+  'Madrasa Hifz',
   'AC Repair',
   'Sanitization',
   'Clinical Nurse',
   'Physiotherapy',
-  'Carpenter',
-  'Lab Phlebotomy',
 ];
 
 interface LandingPageProps {
@@ -645,6 +666,14 @@ export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => go('education')}
+                  className="inline-flex items-center gap-1.5 glass-pill-light text-ink font-bold text-xs rounded-full px-4 py-2 hover:border-wine transition"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 text-wine" />
+                  <span>Tutors &amp; Quran</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => go('clinical')}
                   className="inline-flex items-center gap-1.5 glass-pill-light text-ink font-bold text-xs rounded-full px-4 py-2 hover:border-wine transition"
                 >
@@ -797,7 +826,7 @@ export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
             </div>
             <span className="text-xs text-ink/55">Tap any voucher code to copy for checkout</span>
           </div>
-          <div className="grid md:grid-cols-3 gap-3.5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {PROMO_VOUCHERS.map((v) => {
               const isCopied = copiedCode === v.code;
               return (
@@ -1013,7 +1042,85 @@ export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
           </div>
         </div>
 
-        {/* Complete Filterable 27-Photo Sahulat Division Gallery (Every Image in Action) */}
+        {/* Varied Editorial Section: Education, Home Tutors & Madrasa Showcase */}
+        <div className="rounded-[2.25rem] bg-ink text-cream overflow-hidden border border-white/15 shadow-2xl grid lg:grid-cols-12">
+          <div className="lg:col-span-6 p-7 sm:p-9 flex flex-col justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-gold bg-white/10 px-3 py-1 rounded-full">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>NEW DIVISION · ONLINE &amp; HOME TUITION</span>
+              </span>
+              <h2 className="font-display font-extrabold text-3xl md:text-4xl mt-4 leading-tight">
+                Home Tutors, Quran Teaching &amp; Madrasa Education
+              </h2>
+              <p className="text-sm text-cream/75 mt-3 leading-relaxed">
+                Choose flexible <strong>Online Video Classes</strong> or verified <strong>Physical / Home Tutors</strong> for Quran Nazra &amp; Tajweed, Madrasa Hifz, Islamic Studies, Mathematics, Science, English &amp; O-Level/Matric subjects.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2.5 mt-5 text-xs">
+                {[
+                  ['Quran & Tajweed', 'Qari & Qariya scholars'],
+                  ['Madrasa Hifz Track', 'Sabaq, Sabqi & Manzil'],
+                  ['Online Live Tuition', 'Zoom / Meet board'],
+                  ['Math, Science & English', 'O-Level, Matric & Primary'],
+                ].map(([label, sub]) => (
+                  <div key={label} className="rounded-xl bg-white/10 border border-white/10 px-3 py-2.5">
+                    <div className="font-bold text-cream">{label}</div>
+                    <div className="text-[11px] text-gold/90 mt-0.5">{sub}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => go('education')}
+                className="inline-flex items-center gap-2 bg-cream text-ink font-bold text-xs sm:text-sm rounded-full px-5 py-3 hover:bg-gold transition"
+              >
+                <GraduationCap className="w-4 h-4 text-wine" />
+                <span>Explore Education Studio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => go('provider-register')}
+                className="inline-flex items-center gap-2 border border-white/25 text-cream font-bold text-xs sm:text-sm rounded-full px-5 py-3 hover:bg-white/10 transition"
+              >
+                <Laptop className="w-4 h-4 text-gold" />
+                <span>Join as Tutor / Qari</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 grid grid-cols-2 gap-3 p-4 bg-black/30">
+            {[
+              { src: SAHULAT_IMAGES.eduQuranMadrasa, title: 'Quran & Tajweed', tag: 'Online / Home' },
+              { src: SAHULAT_IMAGES.eduHomeTutor, title: '1-on-1 Home Tutors', tag: 'Math & Science' },
+              { src: SAHULAT_IMAGES.eduOnlineTuition, title: 'Online Tuition', tag: 'Interactive Board' },
+              { src: SAHULAT_IMAGES.eduSchoolScience, title: 'School Subjects', tag: 'English & Biology' },
+            ].map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => go('education')}
+                className="group relative h-44 rounded-2xl overflow-hidden border border-white/10 text-left"
+              >
+                <img
+                  src={item.src}
+                  alt={item.title}
+                  className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
+                <div className="absolute bottom-2.5 left-3 right-3">
+                  <div className="text-xs font-bold text-cream truncate">{item.title}</div>
+                  <div className="text-[10px] text-gold truncate">{item.tag}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Complete Filterable 32-Photo Sahulat Division Gallery (Every Image in Action) */}
         <div className="rounded-[2.25rem] glass-surface-strong p-5 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -1021,13 +1128,14 @@ export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
                 ALL DIVISIONS IN ACTION · LIVE PHOTO ROSTER
               </span>
               <h2 className="font-display font-extrabold text-2xl md:text-3xl mt-0.5">
-                Clinic Doctors, Beauticians, Plumbers, Solar &amp; Cleaning Teams
+                Tutors, Quran Scholars, Clinic Doctors, Beauticians, Plumbers &amp; Cleaning Teams
               </h2>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  ['all', 'All Photos (27)'],
+                  ['all', 'All Photos (32)'],
+                  ['education', 'Education & Quran (5)'],
                   ['clinic', 'Clinic & Lab (5)'],
                   ['beautician', 'Beautician (2)'],
                   ['plumbing', 'Plumbing & RO (3)'],
@@ -1058,17 +1166,19 @@ export function LandingPage({ setPub, onEmergency }: LandingPageProps) {
               (item) => galleryGroup === 'all' || item.group === galleryGroup
             ).map((item) => {
               const targetRoute: PublicRoute =
-                item.group === 'clinic' || item.group === 'beautician'
-                  ? 'clinical'
-                  : item.group === 'plumbing'
-                    ? 'plumbing'
-                    : item.group === 'cleaning'
-                      ? 'cleaning'
-                      : item.group === 'electrical'
-                        ? 'packages'
-                        : item.group === 'crew'
-                          ? 'providers'
-                          : 'services';
+                item.group === 'education'
+                  ? 'education'
+                  : item.group === 'clinic' || item.group === 'beautician'
+                    ? 'clinical'
+                    : item.group === 'plumbing'
+                      ? 'plumbing'
+                      : item.group === 'cleaning'
+                        ? 'cleaning'
+                        : item.group === 'electrical'
+                          ? 'packages'
+                          : item.group === 'crew'
+                            ? 'providers'
+                            : 'services';
 
               return (
                 <motion.button

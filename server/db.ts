@@ -4,6 +4,7 @@ import mongoose, { type Model, Schema } from 'mongoose';
 import type {
   AuditLogEntry,
   BookingRecord,
+  ComplaintRecord,
   DemoOtpChallenge,
   NotificationItem,
   ReviewRecord,
@@ -18,6 +19,7 @@ interface LocalStoreShape {
   services: ServiceItem[];
   bookings: BookingRecord[];
   reviews: ReviewRecord[];
+  complaints: ComplaintRecord[];
   passports: ServicePassportRecord[];
   otpChallenges: DemoOtpChallenge[];
   auditLogs: AuditLogEntry[];
@@ -349,6 +351,114 @@ const DEFAULT_SERVICES: ServiceItem[] = [
     active: true,
     featured: false,
   },
+  {
+    id: 'svc_edu_home_tutor',
+    title: 'Home Tutors: Mathematics, Science & English',
+    category: 'Education & Tuition',
+    basePrice: 2200,
+    durationMins: 90,
+    summary:
+      'CNIC-verified male and female home tutors for Matric, FSc, O-Levels, A-Levels, and primary school subjects at home or online.',
+    includedSteps: [
+      'Diagnostic concept check & study roadmap',
+      'Past-paper drills for Math, Science & English',
+      'Weekly parent progress check-in',
+    ],
+    rating: 4.9,
+    reviewCount: 235,
+    active: true,
+    featured: true,
+  },
+  {
+    id: 'svc_edu_online_tuition',
+    title: 'Live Online Tuition: O/A-Levels & School Subjects',
+    category: 'Education & Tuition',
+    basePrice: 1800,
+    durationMins: 75,
+    summary:
+      'One-on-one interactive stylus whiteboard tuition via Zoom or Google Meet with flexible evening and weekend schedules.',
+    includedSteps: [
+      'Interactive tablet whiteboard & recorded notes',
+      'Targeted Physics, Chemistry, Math & English drills',
+      'Monthly parent assessment report',
+    ],
+    rating: 4.9,
+    reviewCount: 184,
+    active: true,
+    featured: true,
+  },
+  {
+    id: 'svc_edu_quran_teaching',
+    title: 'Quran Teaching: Nazra, Tajweed & Makharij',
+    category: 'Education & Tuition',
+    basePrice: 1600,
+    durationMins: 60,
+    summary:
+      'Certified Qari and Qariah teachers guiding Noorani Qaida, proper Makharij articulation, and fluent Nazra Quran at home or online.',
+    includedSteps: [
+      'Tajweed & Makharij pronunciation correction',
+      'Structured Noorani Qaida or Para progression',
+      'Daily Masnoon Duas & Salah revision',
+    ],
+    rating: 5.0,
+    reviewCount: 312,
+    active: true,
+    featured: true,
+  },
+  {
+    id: 'svc_edu_madrasa_hifz',
+    title: 'Madrasa Education & Structured Hifz-ul-Quran',
+    category: 'Education & Tuition',
+    basePrice: 2000,
+    durationMins: 75,
+    summary:
+      'Dedicated Hafiz & Alima mentors for structured Hifz memorization, Sabak-Para-Manzil revision, and Madrasa foundational curriculum.',
+    includedSteps: [
+      'Daily Sabak, Sabqi & Manzil retention log',
+      'Memorization pacing tailored to student age',
+      'Islamic etiquette & Madrasa curriculum coaching',
+    ],
+    rating: 5.0,
+    reviewCount: 196,
+    active: true,
+    featured: false,
+  },
+  {
+    id: 'svc_edu_islamic_studies',
+    title: 'Islamic Studies, Seerah & Arabic Basics',
+    category: 'Education & Tuition',
+    basePrice: 1700,
+    durationMins: 60,
+    summary:
+      'Respectful scholarship in Seerah-un-Nabi, Fiqh fundamentals, Hadith stories, and foundational Arabic reading (Online or Physical).',
+    includedSteps: [
+      'Age-tailored Seerah & Islamiat exam support',
+      'Arabic vocabulary & short Surah meanings',
+      'Weekly character & Adab milestones',
+    ],
+    rating: 4.9,
+    reviewCount: 148,
+    active: true,
+    featured: false,
+  },
+  {
+    id: 'svc_edu_school_foundation',
+    title: 'Physical Home Tuition: School Homework & Exam Prep',
+    category: 'Education & Tuition',
+    basePrice: 1900,
+    durationMins: 75,
+    summary:
+      'In-person neighborhood tutors for Grade 1–10 daily homework supervision, Urdu/English reading, Science concepts, and weekly mock tests.',
+    includedSteps: [
+      'Verified neighborhood tutor home visit',
+      'Daily school diary & assignment completion',
+      'Bi-weekly Science & English test review',
+    ],
+    rating: 4.9,
+    reviewCount: 162,
+    active: true,
+    featured: false,
+  },
 ];
 
 const DEFAULT_ROSTER_PROVIDERS: Array<{
@@ -358,6 +468,8 @@ const DEFAULT_ROSTER_PROVIDERS: Array<{
   phone: string;
   specialty: string;
   city: string;
+  subjects?: string[];
+  classModes?: Array<'online' | 'physical'>;
 }> = [
   {
     id: 'pro_roster_gp',
@@ -455,6 +567,66 @@ const DEFAULT_ROSTER_PROVIDERS: Array<{
     specialty: 'Carpentry, Smart Locks & Paint',
     city: 'Lahore',
   },
+  {
+    id: 'pro_roster_qari',
+    name: 'Qari Muhammad Bilal',
+    email: 'qari.bilal.roster@sahulat.local',
+    phone: '+92-300-1100113',
+    specialty: 'Quran Teaching, Tajweed & Madrasa Hifz',
+    city: 'Karachi',
+    subjects: ['Quran Nazra', 'Tajweed & Makharij', 'Hifz-ul-Quran', 'Madrasa Adab'],
+    classModes: ['online', 'physical'],
+  },
+  {
+    id: 'pro_roster_alima',
+    name: 'Ustadha Fatima Zahra',
+    email: 'alima.fatima.roster@sahulat.local',
+    phone: '+92-300-1100114',
+    specialty: 'Female Quran, Madrasa & Islamic Studies Tutor',
+    city: 'Lahore',
+    subjects: ['Quran Tajweed', 'Islamic Studies', 'Seerah & Fiqh', 'Arabic Basics'],
+    classModes: ['online', 'physical'],
+  },
+  {
+    id: 'pro_roster_math_tutor',
+    name: 'Prof. Salman Haider',
+    email: 'tutor.salman.roster@sahulat.local',
+    phone: '+92-300-1100115',
+    specialty: 'Home Tutor: Mathematics, Physics & O/A-Levels',
+    city: 'Islamabad',
+    subjects: ['Mathematics', 'Physics', 'Additional Math', 'Matric Science'],
+    classModes: ['physical', 'online'],
+  },
+  {
+    id: 'pro_roster_online_stem',
+    name: 'Ms. Sana Tariq',
+    email: 'online.sana.roster@sahulat.local',
+    phone: '+92-300-1100116',
+    specialty: 'Online Tuition: Chemistry, Biology & School Subjects',
+    city: 'Karachi',
+    subjects: ['Online Tuition', 'Chemistry', 'Biology', 'School Science'],
+    classModes: ['online'],
+  },
+  {
+    id: 'pro_roster_english',
+    name: 'Mrs. Nida Kamran',
+    email: 'tutor.nida.roster@sahulat.local',
+    phone: '+92-300-1100117',
+    specialty: 'Home Tutor: English, Writing & Foundation School',
+    city: 'Lahore',
+    subjects: ['English', 'Essay & Grammar', 'Primary Subjects', 'Homework Prep'],
+    classModes: ['online', 'physical'],
+  },
+  {
+    id: 'pro_roster_madrasa',
+    name: 'Hafiz Abdul Rehman',
+    email: 'madrasa.rehman.roster@sahulat.local',
+    phone: '+92-300-1100118',
+    specialty: 'Madrasa Education, Nazra Quran & Islamic Studies',
+    city: 'Islamabad',
+    subjects: ['Madrasa Education', 'Nazra Quran', 'Hifz Revision', 'Namaz & Duas'],
+    classModes: ['physical', 'online'],
+  },
 ];
 
 // ---- Mongoose Schemas (Compatible with existing collections & documents) ----
@@ -475,6 +647,8 @@ const UserSchema = new Schema<UserRecord>(
     walletBalance: { type: Number, default: 0 },
     available: { type: Boolean, default: true },
     docsSubmitted: Boolean,
+    subjects: { type: [String], default: [] },
+    classModes: { type: [String], default: [] },
     passwordHash: { type: String, required: true },
     createdAt: { type: String, required: true },
   },
@@ -485,7 +659,11 @@ const ServiceSchema = new Schema<ServiceItem>(
   {
     id: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
-    category: { type: String, enum: ['Home Care', 'Clinical Health', 'Sanitization'], required: true },
+    category: {
+      type: String,
+      enum: ['Home Care', 'Clinical Health', 'Sanitization', 'Education & Tuition'],
+      required: true,
+    },
     basePrice: { type: Number, required: true },
     durationMins: { type: Number, required: true },
     summary: { type: String, required: true },
@@ -520,6 +698,10 @@ const BookingSchema = new Schema<BookingRecord>(
     isEmergency: { type: Boolean, default: false },
     scopeUnits: { type: Number, default: 1 },
     addons: { type: [String], default: [] },
+    classMode: { type: String, enum: ['online', 'physical'] },
+    subjectFocus: String,
+    schedulePreference: String,
+    gradeOrLevel: String,
     payMethod: { type: String, enum: ['wallet', 'jazzcash', 'easypaisa', 'cash'], required: true },
     scheduledDate: { type: String, required: true },
     scheduledSlot: { type: String, required: true },
@@ -560,6 +742,32 @@ const ReviewSchema = new Schema<ReviewRecord>(
     createdAt: { type: String, required: true },
   },
   { collection: 'reviews', strict: false, versionKey: false }
+);
+
+const ComplaintSchema = new Schema<ComplaintRecord>(
+  {
+    id: { type: String, required: true, unique: true, index: true },
+    referenceCode: { type: String, required: true, index: true },
+    bookingId: String,
+    bookingRef: String,
+    customerId: { type: String, required: true, index: true },
+    customerName: { type: String, required: true },
+    providerId: String,
+    providerName: String,
+    subject: { type: String, required: true },
+    category: { type: String, default: 'other' },
+    description: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ['open', 'investigating', 'resolved', 'dismissed'],
+      default: 'open',
+      index: true,
+    },
+    adminResolution: String,
+    createdAt: { type: String, required: true },
+    updatedAt: { type: String, required: true },
+  },
+  { collection: 'complaints', strict: false, versionKey: false }
 );
 
 const ServicePassportSchema = new Schema<ServicePassportRecord>(
@@ -648,6 +856,7 @@ const UserModel = getModel<UserRecord>('SahulatUser', UserSchema);
 const ServiceModel = getModel<ServiceItem>('SahulatService', ServiceSchema);
 const BookingModel = getModel<BookingRecord>('SahulatBooking', BookingSchema);
 const ReviewModel = getModel<ReviewRecord>('SahulatReview', ReviewSchema);
+const ComplaintModel = getModel<ComplaintRecord>('SahulatComplaint', ComplaintSchema);
 const ServicePassportModel = getModel<ServicePassportRecord>('SahulatServicePassport', ServicePassportSchema);
 const OtpChallengeModel = getModel<DemoOtpChallenge>('SahulatOtpChallenge', OtpChallengeSchema);
 const WalletTxModel = getModel<WalletTransaction>('SahulatWalletTx', WalletTransactionSchema);
@@ -694,6 +903,7 @@ class SahulatRepository {
     services: [...DEFAULT_SERVICES],
     bookings: [],
     reviews: [],
+    complaints: [],
     passports: [],
     otpChallenges: [],
     auditLogs: [],
@@ -771,6 +981,8 @@ class SahulatRepository {
       approvalStatus: 'approved',
       specialty: item.specialty,
       city: item.city,
+      subjects: item.subjects,
+      classModes: item.classModes,
       walletBalance: 0,
       available: true,
       docsSubmitted: true,
@@ -796,6 +1008,11 @@ class SahulatRepository {
       const exists = await UserModel.findOne({ id: pro.id }).lean();
       if (!exists) {
         await UserModel.create(this.buildSeedProviderRecord(pro));
+      } else if (pro.subjects && (!exists.subjects || exists.subjects.length === 0)) {
+        await UserModel.updateOne(
+          { id: pro.id },
+          { $set: { subjects: pro.subjects, classModes: pro.classModes || ['online', 'physical'] } }
+        );
       }
     }
   }
@@ -827,10 +1044,14 @@ class SahulatRepository {
         }
       }
 
-      const usrById = new Set(existingUsers.map((u) => u.id));
+      const usrById = new Map(existingUsers.map((u) => [u.id, u]));
       for (const pro of DEFAULT_ROSTER_PROVIDERS) {
-        if (!usrById.has(pro.id)) {
+        const existing = usrById.get(pro.id);
+        if (!existing) {
           existingUsers.push(this.buildSeedProviderRecord(pro));
+        } else if (pro.subjects && (!existing.subjects || existing.subjects.length === 0)) {
+          existing.subjects = pro.subjects;
+          existing.classModes = pro.classModes;
         }
       }
 
@@ -839,6 +1060,7 @@ class SahulatRepository {
         services: existingServices.length > 0 ? existingServices : [...DEFAULT_SERVICES],
         bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
         reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+        complaints: Array.isArray(parsed.complaints) ? parsed.complaints : [],
         passports: Array.isArray(parsed.passports) ? parsed.passports : [],
         otpChallenges: Array.isArray(parsed.otpChallenges) ? parsed.otpChallenges : [],
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
@@ -852,6 +1074,7 @@ class SahulatRepository {
         services: [...DEFAULT_SERVICES],
         bookings: [],
         reviews: [],
+        complaints: [],
         passports: [],
         otpChallenges: [],
         auditLogs: [],
@@ -1274,6 +1497,80 @@ class SahulatRepository {
       .filter((r) => r.serviceId === serviceId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, 30);
+  }
+
+  async listAllReviews(limit = 80): Promise<ReviewRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const rows = await ReviewModel.find({}).sort({ createdAt: -1 }).limit(limit).lean();
+      return rows.map((r) => stripMongoDoc<ReviewRecord>(r));
+    }
+    return [...this.localData.reviews]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, limit);
+  }
+
+  async deleteReview(id: string): Promise<boolean> {
+    await this.init();
+    if (this.useMongoose) {
+      const res = await ReviewModel.deleteOne({ id });
+      return res.deletedCount > 0;
+    }
+    const prev = this.localData.reviews.length;
+    this.localData.reviews = this.localData.reviews.filter((r) => r.id !== id);
+    if (this.localData.reviews.length === prev) return false;
+    this.saveLocalStore();
+    return true;
+  }
+
+  // ---- Complaints ----
+  async createComplaint(complaint: ComplaintRecord): Promise<ComplaintRecord> {
+    await this.init();
+    if (this.useMongoose) {
+      await ComplaintModel.create({ ...complaint });
+      return complaint;
+    }
+    this.localData.complaints.unshift(complaint);
+    this.saveLocalStore();
+    return complaint;
+  }
+
+  async listComplaints(customerId?: string): Promise<ComplaintRecord[]> {
+    await this.init();
+    if (this.useMongoose) {
+      const filter = customerId ? { customerId } : {};
+      const rows = await ComplaintModel.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+      return rows.map((r) => stripMongoDoc<ComplaintRecord>(r));
+    }
+    return this.localData.complaints
+      .filter((c) => !customerId || c.customerId === customerId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 100);
+  }
+
+  async findComplaintById(id: string): Promise<ComplaintRecord | null> {
+    await this.init();
+    if (this.useMongoose) {
+      const doc = await ComplaintModel.findOne({ id }).lean();
+      return doc ? stripMongoDoc<ComplaintRecord>(doc) : null;
+    }
+    return this.localData.complaints.find((c) => c.id === id) ?? null;
+  }
+
+  async updateComplaint(
+    id: string,
+    patch: Partial<ComplaintRecord>
+  ): Promise<ComplaintRecord | null> {
+    await this.init();
+    if (this.useMongoose) {
+      await ComplaintModel.updateOne({ id }, { $set: patch });
+      return this.findComplaintById(id);
+    }
+    const idx = this.localData.complaints.findIndex((c) => c.id === id);
+    if (idx === -1) return null;
+    this.localData.complaints[idx] = { ...this.localData.complaints[idx], ...patch };
+    this.saveLocalStore();
+    return this.localData.complaints[idx];
   }
 
   // ---- Sahulat Service Passport ----

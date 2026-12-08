@@ -21,6 +21,11 @@ import clinicLabImg from '../assets/images/division_clinic_lab_1796669831599.jpg
 import elderPhysioImg from '../assets/images/service_elder_physio_1796540222324.jpg';
 import beautyBridalImg from '../assets/images/division_beauty_bridal_1796669831160.jpg';
 import carpentryCraftImg from '../assets/images/service_carpentry_craft_1796540221859.jpg';
+import eduHomeTutorImg from '../assets/images/edu_home_tutor_1796671903197.jpg';
+import eduQuranMadrasaImg from '../assets/images/edu_quran_madrasa_1796671903813.jpg';
+import eduOnlineTuitionImg from '../assets/images/edu_online_tuition_1796671944666.jpg';
+import eduSchoolScienceImg from '../assets/images/edu_school_science_1796671903220.jpg';
+import eduIslamicStudiesImg from '../assets/images/edu_islamic_studies_1796671902335.jpg';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -70,6 +75,13 @@ export const SAHULAT_IMAGES = {
   carpenter: '/assets/aistudio/image_f5a58bbf.png',
   carpentryCraft: carpentryCraftImg,
   paint: '/assets/aistudio/image_8aa18152.png',
+
+  // Education, Home Tutors, Online Tuition, Madrasa & Quran Teaching
+  eduHomeTutor: eduHomeTutorImg,
+  eduQuranMadrasa: eduQuranMadrasaImg,
+  eduOnlineTuition: eduOnlineTuitionImg,
+  eduSchoolScience: eduSchoolScienceImg,
+  eduIslamicStudies: eduIslamicStudiesImg,
 } as const;
 
 export type SahulatDivisionGroup =
@@ -79,6 +91,7 @@ export type SahulatDivisionGroup =
   | 'electrical'
   | 'cleaning'
   | 'craft'
+  | 'education'
   | 'crew';
 
 export interface DivisionPhotoEntry {
@@ -130,6 +143,13 @@ export const SAHULAT_GALLERY_CATALOG: DivisionPhotoEntry[] = [
   { id: 'g_carp_work', src: SAHULAT_IMAGES.carpenter, label: 'Workshop & Cabinetry', role: 'Master Carpenter', group: 'craft' },
   { id: 'g_carp_lock', src: SAHULAT_IMAGES.carpentryCraft, label: 'Smart Locks & Joinery', role: 'Precision Woodwork', group: 'craft' },
   { id: 'g_paint', src: SAHULAT_IMAGES.paint, label: 'Interior Wall Finish', role: 'Low-VOC Painters', group: 'craft' },
+
+  // Education, Tutors, Quran & Madrasa
+  { id: 'g_edu_tutor', src: SAHULAT_IMAGES.eduHomeTutor, label: 'Home & Physical Tutors', role: 'Math & Science', group: 'education' },
+  { id: 'g_edu_quran', src: SAHULAT_IMAGES.eduQuranMadrasa, label: 'Quran & Madrasa Hifz', role: 'Certified Qari & Alima', group: 'education' },
+  { id: 'g_edu_online', src: SAHULAT_IMAGES.eduOnlineTuition, label: 'Live Online Tuition', role: '1-on-1 Digital Board', group: 'education' },
+  { id: 'g_edu_school', src: SAHULAT_IMAGES.eduSchoolScience, label: 'O-Level, Matric & English', role: 'School Subjects', group: 'education' },
+  { id: 'g_edu_islamic', src: SAHULAT_IMAGES.eduIslamicStudies, label: 'Islamic Studies & Seerah', role: 'Arabic & Tarbiyah', group: 'education' },
 ];
 
 export function formatPKR(value: number): string {
@@ -201,7 +221,25 @@ export function getServiceImage(title: string, category: ServiceCategory, explic
     return SAHULAT_IMAGES.carpenter;
   }
 
+  // Education, Quran, Madrasa & Tuition matches
+  if (lower.includes('quran') || lower.includes('tajweed') || lower.includes('nazra') || lower.includes('madrasa') || lower.includes('hifz') || lower.includes('qari')) {
+    return SAHULAT_IMAGES.eduQuranMadrasa;
+  }
+  if (lower.includes('islamic') || lower.includes('arabic') || lower.includes('seerah') || lower.includes('alima') || lower.includes('fiqh')) {
+    return SAHULAT_IMAGES.eduIslamicStudies;
+  }
+  if (lower.includes('online')) {
+    return SAHULAT_IMAGES.eduOnlineTuition;
+  }
+  if (lower.includes('school') || lower.includes('biology') || lower.includes('chemistry') || lower.includes('english') || lower.includes('matric') || lower.includes('o-level')) {
+    return SAHULAT_IMAGES.eduSchoolScience;
+  }
+  if (lower.includes('tutor') || lower.includes('tuition') || lower.includes('math') || lower.includes('physics') || lower.includes('education')) {
+    return SAHULAT_IMAGES.eduHomeTutor;
+  }
+
   if (explicitUrl && !explicitUrl.startsWith('/src/assets/images/')) return explicitUrl;
+  if (category === 'Education & Tuition') return SAHULAT_IMAGES.eduHomeTutor;
   if (category === 'Clinical Health') return SAHULAT_IMAGES.doc;
   if (category === 'Sanitization') return SAHULAT_IMAGES.clean;
   return SAHULAT_IMAGES.teamHero;
@@ -288,6 +326,7 @@ const TRADE_PATHS: Record<string, string> = {
   carpenter: 'M3 17L17 3l4 4L7 21zM8 12l2 2M11 9l2 2',
   gp: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
   heart: 'M12 21s-8-5.5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.5-8 11-8 11z',
+  education: 'M2 7l10-4 10 4-10 4-10-4zM6 10.5V16c0 1.8 2.7 3 6 3s6-1.2 6-3v-5.5',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
 };
 
@@ -300,7 +339,17 @@ export function TradeIcon({
 }) {
   const lower = categoryOrTitle.toLowerCase();
   let key = 'shield';
-  if (lower.includes('electr') || lower.includes('hvac') || lower.includes('appliance') || lower.includes('solar')) {
+  if (
+    lower.includes('educat') ||
+    lower.includes('tuition') ||
+    lower.includes('tutor') ||
+    lower.includes('quran') ||
+    lower.includes('madrasa') ||
+    lower.includes('islamic') ||
+    lower.includes('school')
+  ) {
+    key = 'education';
+  } else if (lower.includes('electr') || lower.includes('hvac') || lower.includes('appliance') || lower.includes('solar')) {
     key = 'electrician';
   } else if (lower.includes('plumb') || lower.includes('geyser') || lower.includes('ro')) {
     key = 'plumber';
@@ -346,6 +395,7 @@ const THEME_BADGE_LABELS: Record<TradeTheme, string> = {
   beauty: 'Certified Female Beautician & Glow Suite',
   electrical: 'Circuit Arc, Solar & HVAC Diagnostics',
   carpentry: 'Precision Joinery, Locks & Interiors',
+  education: 'Verified Tutors, Quran & Madrasa Academy',
   default: 'Verified Marketplace Platform',
 };
 

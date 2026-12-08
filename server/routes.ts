@@ -19,6 +19,9 @@ import {
 import type {
   BookingRecord,
   BookingStatus,
+  ComplaintCategory,
+  ComplaintRecord,
+  ComplaintStatus,
   MaintenanceReminder,
   PaymentMethod,
   PublicProvider,
@@ -28,6 +31,7 @@ import type {
   ServicePassportRecord,
   UrgencyLevel,
   UserRecord,
+  UserRole,
 } from './types';
 
 const URGENCY_MULTIPLIER: Record<UrgencyLevel, number> = {
@@ -48,6 +52,7 @@ const VALID_CATEGORIES = new Set<ServiceCategory>([
   'Home Care',
   'Clinical Health',
   'Sanitization',
+  'Education & Tuition',
 ]);
 
 const VALID_URGENCY = new Set<UrgencyLevel>(['standard', 'priority', 'emergency']);
@@ -114,7 +119,13 @@ function evaluateVoucher(
     }
     return { code, discount: Math.round(subtotal * 0.2) };
   }
-  return { discount: 0, error: 'Invalid promo code. Try SAHULAT10, FIRSTCARE, or CLEAN20.' };
+  if (code === 'EDU20') {
+    if (category !== 'Education & Tuition') {
+      return { discount: 0, error: 'EDU20 applies to Education & Tuition bookings.' };
+    }
+    return { code, discount: Math.round(subtotal * 0.2) };
+  }
+  return { discount: 0, error: 'Invalid promo code. Try SAHULAT10, FIRSTCARE, CLEAN20, or EDU20.' };
 }
 
 function computeBookingPricing(
@@ -262,9 +273,12 @@ export function createApiRouter() {
   });
 
   router.get('/config/public', (_req: Request, res: Response) => {
-    const rawNumber = (process.env.WHATSAPP_NUMBER || '923001234567').replace(/\D/g, '');
+    let rawNumber = (process.env.WHATSAPP_NUMBER || '923001234567').replace(/\D/g, '');
+    if (rawNumber.startsWith('00')) rawNumber = rawNumber.slice(2);
+    if (/^03\d{9}$/.test(rawNumber)) rawNumber = `92${rawNumber.slice(1)}`;
     res.json({
       whatsappNumber: rawNumber || '923001234567',
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     });
   });
 
@@ -353,7 +367,7 @@ export function createApiRouter() {
     const envPasscodeActive = Boolean(process.env.ADMIN_PASSCODE?.trim());
     if (envPasscodeActive) {
       return res.status(403).json({
-        error: 'Admin access is already governed by the server ADMIN_PASSCODE configuration.',
+        error: 'Admin access is governed by the server ADMIN_PASSCODE configuration.',
       });
     }
 
@@ -409,6 +423,90 @@ export function createApiRouter() {
     return res.status(201).json({ token, user: toPublicUser(adminUser) });
   });
 
+  // Protected Admin Signup: allowed ONLY on unclaimed first launch OR with exact server ADMIN_PASSCODE
+  router.post('/auth/admin/register', async (req: Request, res: Response) => {
+    const name = cleanString(req.body?.name, 80);
+    const email = cleanEmail(req.body?.email);
+    const phone = cleanString(req.body?.phone, 30) || '+92-300-0000000';
+    const city = cleanString(req.body?.city, 60) || 'Islamabad';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const suppliedPasscode = typeof req.body?.adminPasscode === 'string' ? req.body.adminPasscode.trim() : '';
+
+    const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+    const existingAdmins = await db.countAdmins();
+
+    if (envPasscode) {
+      if (!suppliedPasscode || suppliedPasscode !== envPasscode) {
+        return res.status(403).json({
+          error: 'Invalid or missing Admin Passcode. Check ADMIN_PASSCODE in your server .env file.',
+        });
+      }
+    } else if (existingAdmins > 0) {
+      return res.status(403).json({
+        error: 'An administrator already exists and ADMIN_PASSCODE is not set in .env. Please sign in at Admin Login.',
+      });
+    }
+
+    if (!name || !email || password.length < 8) {
+      return res.status(400).json({
+        error: 'Full name, valid email address, and a password of at least 8 characters are required.',
+      });
+    }
+
+    const existingEmail = await db.findUserByEmail(email);
+    if (existingEmail) {
+      return res.status(409).json({ error: 'An account with this email already exists.' });
+    }
+
+    const otpChallengeId = cleanString(req.body?.otpChallengeId, 80);
+    const demoOtp = cleanString(req.body?.demoOtp, 10);
+    if (otpChallengeId) {
+      const challenge = await db.findOtpChallenge(otpChallengeId);
+      if (!challenge || challenge.email !== email) {
+        return res.status(400).json({ error: 'Invalid Demo OTP session for this email.' });
+      }
+      if (new Date(challenge.expiresAt).getTime() < Date.now()) {
+        return res.status(400).json({ error: 'Demo OTP expired. Request a new 6-digit code.' });
+      }
+      if (!challenge.verified && hashOtp(demoOtp) !== challenge.codeHash) {
+        return res.status(400).json({ error: 'Enter the matching 6-digit Demo OTP code.' });
+      }
+      if (!challenge.verified) {
+        await db.markOtpVerified(challenge.id);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const adminUser: UserRecord = {
+      id: `usr_${crypto.randomUUID()}`,
+      name,
+      email,
+      phone,
+      role: 'admin',
+      approvalStatus: 'approved',
+      city,
+      walletBalance: 0,
+      passwordHash: hashPassword(password),
+      createdAt: now,
+    };
+
+    await db.createUser(adminUser);
+    await db.addAuditLog({
+      id: `aud_${crypto.randomUUID()}`,
+      actorId: adminUser.id,
+      actorName: adminUser.name,
+      actorRole: 'admin',
+      action: envPasscode ? 'ADMIN_PASSCODE_REGISTERED' : 'ADMIN_CLAIMED',
+      targetType: 'auth',
+      targetId: adminUser.id,
+      details: `Admin account created for ${adminUser.email}`,
+      createdAt: now,
+    });
+
+    const token = signAuthToken(adminUser.id, adminUser.role);
+    return res.status(201).json({ token, user: toPublicUser(adminUser) });
+  });
+
   router.post('/auth/register', async (req: Request, res: Response) => {
     const name = cleanString(req.body?.name, 80);
     const email = cleanEmail(req.body?.email);
@@ -418,6 +516,19 @@ export function createApiRouter() {
     const cnic = cleanString(req.body?.cnic, 20);
     const requestedRole = req.body?.role;
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    const subjects = Array.isArray(req.body?.subjects)
+      ? req.body.subjects.map((s: unknown) => cleanString(s, 60)).filter(Boolean).slice(0, 8)
+      : undefined;
+    const classModes = Array.isArray(req.body?.classModes)
+      ? req.body.classModes.filter((m: unknown): m is 'online' | 'physical' => m === 'online' || m === 'physical')
+      : undefined;
+
+    if (requestedRole === 'admin') {
+      return res.status(403).json({
+        error: 'Administrator accounts cannot be created via public signup.',
+      });
+    }
 
     if (requestedRole !== 'customer' && requestedRole !== 'provider') {
       return res.status(403).json({
@@ -471,6 +582,8 @@ export function createApiRouter() {
       specialty: requestedRole === 'provider' ? specialty || 'Multi-Trade Home & Care' : undefined,
       city,
       cnic: requestedRole === 'provider' ? cnic || undefined : undefined,
+      subjects: requestedRole === 'provider' ? subjects : undefined,
+      classModes: requestedRole === 'provider' ? classModes : undefined,
       walletBalance: 0,
       available: true,
       docsSubmitted: requestedRole === 'provider',
@@ -504,7 +617,7 @@ export function createApiRouter() {
         id: `ntf_${crypto.randomUUID()}`,
         targetRole: 'customer',
         targetUserId: user.id,
-        message: `Welcome to Sahulat, ${user.name}! Explore verified home & clinical care or top up your Wallet.`,
+        message: `Welcome to Sahulat, ${user.name}! Explore verified home, clinical, and tuition services.`,
         read: false,
         createdAt: now,
       });
@@ -514,9 +627,14 @@ export function createApiRouter() {
     return res.status(201).json({ token, user: toPublicUser(user) });
   });
 
-  router.post('/auth/login', async (req: Request, res: Response) => {
+  const handlePortalLogin = async (req: Request, res: Response, forcedExpectedRole?: UserRole) => {
     const email = cleanEmail(req.body?.email);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const expectedRoleRaw = forcedExpectedRole || req.body?.expectedRole;
+    const expectedRole: UserRole | undefined =
+      expectedRoleRaw === 'customer' || expectedRoleRaw === 'provider' || expectedRoleRaw === 'admin'
+        ? expectedRoleRaw
+        : undefined;
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
@@ -526,6 +644,11 @@ export function createApiRouter() {
     const user = await db.findUserByEmail(email);
 
     if (configuredAdminPasscode && password === configuredAdminPasscode) {
+      if (expectedRole && expectedRole !== 'admin') {
+        return res.status(403).json({
+          error: `Admin credentials cannot be used inside the ${expectedRole} portal. Please sign in at /admin-login.`,
+        });
+      }
       if (user && user.role === 'admin') {
         const token = signAuthToken(user.id, 'admin');
         return res.json({ token, user: toPublicUser(user) });
@@ -556,6 +679,18 @@ export function createApiRouter() {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
+    if (expectedRole && user.role !== expectedRole) {
+      const targetPortal =
+        user.role === 'admin'
+          ? 'Admin Portal'
+          : user.role === 'provider'
+            ? 'Provider Portal'
+            : 'Customer Portal';
+      return res.status(403).json({
+        error: `This login form is restricted to ${expectedRole} accounts. Please use the ${targetPortal} instead.`,
+      });
+    }
+
     if (user.approvalStatus === 'suspended') {
       return res.status(403).json({ error: 'Your account has been suspended by an administrator.' });
     }
@@ -580,7 +715,10 @@ export function createApiRouter() {
 
     const token = signAuthToken(user.id, user.role);
     return res.json({ token, user: toPublicUser(user) });
-  });
+  };
+
+  router.post('/auth/login', (req: Request, res: Response) => handlePortalLogin(req, res));
+  router.post('/auth/admin/login', (req: Request, res: Response) => handlePortalLogin(req, res, 'admin'));
 
   router.get('/auth/me', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     res.json({ user: req.authUser });
@@ -717,6 +855,8 @@ export function createApiRouter() {
           basePrice: matchedPrice,
           experienceYears: p.id.startsWith('pro_roster_') ? 4 + (idx % 6) : 4,
           available: p.available !== false,
+          subjects: p.subjects,
+          classModes: p.classModes,
         };
       });
 
@@ -766,11 +906,13 @@ export function createApiRouter() {
       }
 
       const defaultImg =
-        category === 'Clinical Health'
-          ? '/assets/aistudio/image_6d4e0aff.png'
-          : category === 'Sanitization'
-            ? '/assets/aistudio/image_9fe281c5.png'
-            : '/assets/aistudio/image_d31ca918.png';
+        category === 'Education & Tuition'
+          ? ''
+          : category === 'Clinical Health'
+            ? '/assets/aistudio/image_6d4e0aff.png'
+            : category === 'Sanitization'
+              ? '/assets/aistudio/image_9fe281c5.png'
+              : '/assets/aistudio/image_d31ca918.png';
 
       const newService: ServiceItem = {
         id: `svc_${crypto.randomUUID().slice(0, 8)}`,
@@ -1167,6 +1309,13 @@ export function createApiRouter() {
         });
       }
 
+      const classModeRaw = req.body?.classMode;
+      const classMode: 'online' | 'physical' | undefined =
+        classModeRaw === 'online' || classModeRaw === 'physical' ? classModeRaw : undefined;
+      const subjectFocus = cleanString(req.body?.subjectFocus, 100) || undefined;
+      const schedulePreference = cleanString(req.body?.schedulePreference, 120) || undefined;
+      const gradeOrLevel = cleanString(req.body?.gradeOrLevel, 80) || undefined;
+
       const booking: BookingRecord = {
         id: `bkg_${crypto.randomUUID()}`,
         referenceCode: refCode,
@@ -1180,6 +1329,10 @@ export function createApiRouter() {
         isEmergency,
         scopeUnits: pricing.scopeUnits,
         addons: pricing.addons,
+        classMode,
+        subjectFocus,
+        schedulePreference,
+        gradeOrLevel,
         payMethod: payMethodRaw,
         scheduledDate,
         scheduledSlot,
@@ -1677,20 +1830,129 @@ export function createApiRouter() {
     return res.json({ record: updated });
   });
 
+  // ---- Complaints (Customer Submission & Admin Resolution) ----
+  router.get('/complaints', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const user = req.authUser!;
+    if (user.role === 'admin') {
+      const complaints = await db.listComplaints();
+      return res.json({ complaints });
+    }
+    if (user.role === 'customer') {
+      const complaints = await db.listComplaints(user.id);
+      return res.json({ complaints });
+    }
+    return res.status(403).json({ error: 'Only customers or administrators can access complaints.' });
+  });
+
+  router.post(
+    '/complaints',
+    requireAuth,
+    requireRole('customer'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const user = req.authUser!;
+      const subject = cleanString(req.body?.subject, 120);
+      const description = cleanString(req.body?.description, 600);
+      const bookingId = cleanString(req.body?.bookingId, 64) || undefined;
+      const catRaw = req.body?.category;
+      const category: ComplaintCategory =
+        catRaw === 'quality' ||
+        catRaw === 'conduct' ||
+        catRaw === 'billing' ||
+        catRaw === 'tuition' ||
+        catRaw === 'safety'
+          ? catRaw
+          : 'other';
+
+      if (subject.length < 4 || description.length < 10) {
+        return res.status(400).json({
+          error: 'Provide a clear complaint subject (4+ chars) and description (10+ chars).',
+        });
+      }
+
+      let bookingRef: string | undefined;
+      let providerId: string | undefined;
+      let providerName: string | undefined;
+      if (bookingId) {
+        const b = await db.findBookingById(bookingId);
+        if (!b || b.customerId !== user.id) {
+          return res.status(403).json({ error: 'You can only reference your own booking.' });
+        }
+        bookingRef = b.referenceCode;
+        providerId = b.providerId;
+        providerName = b.providerName;
+      }
+
+      const now = new Date().toISOString();
+      const record: ComplaintRecord = {
+        id: `cmp_${crypto.randomUUID()}`,
+        referenceCode: `CMP-${crypto.randomInt(10000, 99999)}`,
+        bookingId,
+        bookingRef,
+        customerId: user.id,
+        customerName: user.name,
+        providerId,
+        providerName,
+        subject,
+        category,
+        description,
+        status: 'open',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.createComplaint(record);
+      await db.addNotification({
+        id: `ntf_${crypto.randomUUID()}`,
+        targetRole: 'admin',
+        message: `New complaint ${record.referenceCode} (${record.category}) from ${user.name}: ${record.subject}`,
+        read: false,
+        createdAt: now,
+      });
+      await db.addAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorId: user.id,
+        actorName: user.name,
+        actorRole: 'customer',
+        action: 'COMPLAINT_FILED',
+        targetType: 'complaint',
+        targetId: record.id,
+        details: `${record.referenceCode} filed: ${record.subject}`,
+        createdAt: now,
+      });
+
+      return res.status(201).json({ complaint: record });
+    }
+  );
+
+  // ---- Provider Scoped Reviews & Profile ----
+  router.get(
+    '/provider/reviews',
+    requireAuth,
+    requireRole('provider'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const all = await db.listAllReviews(100);
+      const mine = all.filter((r) => r.providerId === req.authUser!.id);
+      return res.json({ reviews: mine });
+    }
+  );
+
   // ---- Admin Governance ----
   router.get(
     '/admin/overview',
     requireAuth,
     requireRole('admin'),
     async (_req: AuthenticatedRequest, res: Response) => {
-      const [providers, customers, bookings, services, auditLogs, walletTransactions] = await Promise.all([
-        db.listProviders(),
-        db.listCustomers(),
-        db.listBookings(),
-        db.listServices(true),
-        db.listAuditLogs(80),
-        db.listAllWalletTransactions(60),
-      ]);
+      const [providers, customers, bookings, services, auditLogs, walletTransactions, complaints, reviews] =
+        await Promise.all([
+          db.listProviders(),
+          db.listCustomers(),
+          db.listBookings(),
+          db.listServices(true),
+          db.listAuditLogs(80),
+          db.listAllWalletTransactions(60),
+          db.listComplaints(),
+          db.listAllReviews(80),
+        ]);
 
       const completedBookings = bookings.filter((b) => b.status === 'completed');
       const cancelledCount = bookings.filter((b) => b.status === 'cancelled').length;
@@ -1717,7 +1979,12 @@ export function createApiRouter() {
         };
       });
 
-      const categories: ServiceCategory[] = ['Home Care', 'Clinical Health', 'Sanitization'];
+      const categories: ServiceCategory[] = [
+        'Home Care',
+        'Clinical Health',
+        'Sanitization',
+        'Education & Tuition',
+      ];
       const categoryBreakdown = categories.map((category) => {
         const catBookings = bookings.filter((b) => b.serviceCategory === category);
         const catCompleted = catBookings.filter((b) => b.status === 'completed');
@@ -1744,6 +2011,8 @@ export function createApiRouter() {
           totalWalletLiability,
           avgOrderValue,
           completionRate,
+          openComplaints: complaints.filter((c) => c.status === 'open' || c.status === 'investigating').length,
+          totalReviews: reviews.length,
         },
         cityBreakdown,
         categoryBreakdown,
@@ -1752,7 +2021,79 @@ export function createApiRouter() {
         services,
         auditLogs,
         walletTransactions,
+        complaints,
+        reviews,
       });
+    }
+  );
+
+  router.patch(
+    '/admin/complaints/:id',
+    requireAuth,
+    requireRole('admin'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const id = cleanString(req.params.id, 64);
+      const statusRaw = req.body?.status as ComplaintStatus;
+      const adminResolution = cleanString(req.body?.adminResolution, 400);
+      const allowedStatuses = new Set<ComplaintStatus>(['open', 'investigating', 'resolved', 'dismissed']);
+      if (!allowedStatuses.has(statusRaw)) {
+        return res.status(400).json({ error: 'Invalid complaint status.' });
+      }
+      const existing = await db.findComplaintById(id);
+      if (!existing) {
+        return res.status(404).json({ error: 'Complaint not found.' });
+      }
+      const now = new Date().toISOString();
+      const updated = await db.updateComplaint(id, {
+        status: statusRaw,
+        adminResolution: adminResolution || existing.adminResolution,
+        updatedAt: now,
+      });
+      await db.addNotification({
+        id: `ntf_${crypto.randomUUID()}`,
+        targetRole: 'customer',
+        targetUserId: existing.customerId,
+        message: `Complaint ${existing.referenceCode} updated to "${statusRaw}"${adminResolution ? `: ${adminResolution}` : '.'}`,
+        read: false,
+        createdAt: now,
+      });
+      await db.addAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorId: req.authUser!.id,
+        actorName: req.authUser!.name,
+        actorRole: 'admin',
+        action: `COMPLAINT_${statusRaw.toUpperCase()}`,
+        targetType: 'complaint',
+        targetId: id,
+        details: `${existing.referenceCode} marked ${statusRaw}`,
+        createdAt: now,
+      });
+      return res.json({ complaint: updated });
+    }
+  );
+
+  router.delete(
+    '/admin/reviews/:id',
+    requireAuth,
+    requireRole('admin'),
+    async (req: AuthenticatedRequest, res: Response) => {
+      const id = cleanString(req.params.id, 64);
+      const removed = await db.deleteReview(id);
+      if (!removed) {
+        return res.status(404).json({ error: 'Review not found.' });
+      }
+      await db.addAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorId: req.authUser!.id,
+        actorName: req.authUser!.name,
+        actorRole: 'admin',
+        action: 'REVIEW_MODERATED',
+        targetType: 'review',
+        targetId: id,
+        details: `Removed customer review ${id}`,
+        createdAt: new Date().toISOString(),
+      });
+      return res.json({ ok: true, id });
     }
   );
 

@@ -1,13 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  ArrowRight,
+  BookOpen,
   Calculator,
+  CheckCircle2,
   Droplets,
+  GraduationCap,
   Hammer,
   HeartPulse,
+  Laptop,
+  Layers,
   MapPin,
+  RotateCcw,
   Sparkles,
   Star,
+  UserCheck,
   Wallet,
   Wrench,
   X,
@@ -16,6 +25,7 @@ import {
 import { api } from '../lib/api';
 import type {
   BookingRecord,
+  EducationClassMode,
   PaymentMethod,
   PublicProvider,
   PublicUser,
@@ -33,6 +43,7 @@ import {
   SAHULAT_GALLERY_CATALOG,
   SAHULAT_IMAGES,
   TradeIcon,
+  type SahulatDivisionGroup,
 } from './SahulatDefs';
 import { InteractiveCleanWidget, resolveTradeTheme, type TradeTheme } from './TradeAnimations';
 
@@ -55,6 +66,8 @@ export interface InitialBookingCalculator {
   scopeUnits?: number;
   addons?: string[];
   promoCode?: string;
+  classMode?: EducationClassMode;
+  subjectFocus?: string;
 }
 
 export function calculatePriceBreakdown(
@@ -164,13 +177,17 @@ export function ServiceDetailModal({
       const d = Math.round(breakdown.subtotal * 0.2);
       setDiscountAmount(d);
       setPromoMsg(`CLEAN20 saves ${formatPKR(d)}`);
+    } else if (clean === 'EDU20' && service.category === 'Education & Tuition') {
+      const d = Math.round(breakdown.subtotal * 0.2);
+      setDiscountAmount(d);
+      setPromoMsg(`EDU20 saves ${formatPKR(d)}`);
     } else if (clean === 'FIRSTCARE' && service.category === 'Clinical Health') {
       const d = Math.min(300, Math.round(breakdown.subtotal * 0.35));
       setDiscountAmount(d);
       setPromoMsg(`FIRSTCARE saves ${formatPKR(d)}`);
     } else {
       setDiscountAmount(0);
-      setPromoMsg('Try SAHULAT10, CLEAN20 (Sanitization), or FIRSTCARE (Clinical)');
+      setPromoMsg('Try SAHULAT10, EDU20 (Education), CLEAN20 (Sanitization), or FIRSTCARE (Clinical)');
     }
   };
 
@@ -323,7 +340,7 @@ export function ServiceDetailModal({
               <input
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                placeholder="Promo code (SAHULAT10 / CLEAN20 / FIRSTCARE)"
+                placeholder="Promo (SAHULAT10 / EDU20 / CLEAN20 / FIRSTCARE)"
                 className="flex-1 border border-ink/15 bg-white rounded-xl px-3 py-2 text-xs font-mono uppercase"
               />
               <button
@@ -476,16 +493,39 @@ export function BookModal({
     ? today.toISOString().split('T')[0]
     : new Date(today.getTime() + 86400000).toISOString().split('T')[0];
 
+  const isEducation = service.category === 'Education & Tuition';
+  const defaultEduClassMode: EducationClassMode =
+    initialCalculator?.classMode ||
+    (service.title.toLowerCase().includes('online') ? 'online' : 'physical');
+  const defaultSubject =
+    initialCalculator?.subjectFocus ||
+    (service.title.toLowerCase().includes('quran')
+      ? 'Quran Nazra & Tajweed'
+      : service.title.toLowerCase().includes('madrasa')
+        ? 'Madrasa Hifz & Qaida'
+        : service.title.toLowerCase().includes('islamic')
+          ? 'Islamic Studies & Arabic'
+          : service.title.toLowerCase().includes('school')
+            ? 'School Subjects & English'
+            : 'Mathematics & Science');
+
   const [scheduledDate, setScheduledDate] = useState(defaultDate);
   const [scheduledSlot, setScheduledSlot] = useState(isEmergencyInit ? '09:00' : '11:00');
   const [urgency, setUrgency] = useState<UrgencyLevel>(initialCalculator?.urgency || 'standard');
   const [scopeUnits, setScopeUnits] = useState<number>(initialCalculator?.scopeUnits || 1);
   const [addons, setAddons] = useState<string[]>(initialCalculator?.addons || []);
+  const [classMode, setClassMode] = useState<EducationClassMode>(defaultEduClassMode);
+  const [subjectFocus, setSubjectFocus] = useState(defaultSubject);
+  const [gradeOrLevel, setGradeOrLevel] = useState('Matric / O-Level / Nazra');
+  const [schedulePreference, setSchedulePreference] = useState('Mon–Fri Evening (5pm–7pm)');
   const [payMethod, setPayMethod] = useState<PaymentMethod>('wallet');
   const [selectedCity, setSelectedCity] = useState(
     city === 'All' ? savedAddresses[0]?.city || 'Karachi' : city
   );
-  const [address, setAddress] = useState(savedAddresses[0]?.address || '');
+  const [address, setAddress] = useState(
+    savedAddresses[0]?.address ||
+      (isEducation && defaultEduClassMode === 'online' ? 'Online Video Session (Zoom / Google Meet)' : '')
+  );
   const [notes, setNotes] = useState('');
   const [promoInput, setPromoInput] = useState(initialCalculator?.promoCode || '');
   const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; discountAmount: number } | null>(null);
@@ -503,7 +543,11 @@ export function BookModal({
   );
 
   const insufficientWallet = payMethod === 'wallet' && walletBalance < breakdown.totalPrice;
-  const canConfirm = address.trim().length > 4 && !insufficientWallet && !submitting;
+  const resolvedAddress =
+    isEducation && classMode === 'online' && !address.trim()
+      ? 'Online Video Session (Zoom / Google Meet)'
+      : address.trim();
+  const canConfirm = resolvedAddress.length > 4 && !insufficientWallet && !submitting;
 
   const validatePromoCode = async (
     codeRaw: string,
@@ -572,10 +616,14 @@ export function BookModal({
         isEmergency: urgency === 'emergency',
         scopeUnits,
         addons,
+        classMode: isEducation ? classMode : undefined,
+        subjectFocus: isEducation ? subjectFocus.trim() : undefined,
+        gradeOrLevel: isEducation ? gradeOrLevel.trim() : undefined,
+        schedulePreference: isEducation ? schedulePreference.trim() : undefined,
         payMethod,
         scheduledDate,
         scheduledSlot,
-        address: address.trim(),
+        address: resolvedAddress,
         city: selectedCity,
         notes: notes.trim(),
         voucherCode: appliedVoucher?.code,
@@ -796,12 +844,104 @@ export function BookModal({
           </div>
         )}
 
+        {isEducation && (
+          <div className="mb-3 rounded-2xl border border-wine/20 bg-wine/5 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-wine">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Education / Tuition Class Preferences</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setClassMode('physical');
+                  if (address.startsWith('Online Video Session')) setAddress('');
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                  classMode === 'physical'
+                    ? 'bg-wine text-cream border-wine'
+                    : 'bg-white text-ink border-ink/15'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Physical / Home Visit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setClassMode('online');
+                  if (!address.trim()) setAddress('Online Video Session (Zoom / Google Meet)');
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border transition ${
+                  classMode === 'online'
+                    ? 'bg-wine text-cream border-wine'
+                    : 'bg-white text-ink border-ink/15'
+                }`}
+              >
+                <Laptop className="w-3.5 h-3.5" />
+                <span>Online Video Class</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] font-bold block">
+                Subject Focus
+                <select
+                  value={subjectFocus}
+                  onChange={(e) => setSubjectFocus(e.target.value)}
+                  className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-2.5 py-1.5 text-xs font-normal"
+                >
+                  {[
+                    'Quran Nazra & Tajweed',
+                    'Madrasa Hifz & Qaida',
+                    'Islamic Studies & Arabic',
+                    'Mathematics & Physics',
+                    'Chemistry & Biology',
+                    'English & School Subjects',
+                  ].map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-[11px] font-bold block">
+                Grade / Level
+                <input
+                  value={gradeOrLevel}
+                  onChange={(e) => setGradeOrLevel(e.target.value)}
+                  placeholder="e.g. O-Level / Grade 8 / Nazra"
+                  className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-2.5 py-1.5 text-xs font-normal"
+                />
+              </label>
+            </div>
+            <label className="text-[11px] font-bold block">
+              Schedule Preference
+              <input
+                value={schedulePreference}
+                onChange={(e) => setSchedulePreference(e.target.value)}
+                placeholder="e.g. Mon–Fri Evening 5pm or Weekend Morning"
+                className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-2.5 py-1.5 text-xs font-normal"
+              />
+            </label>
+          </div>
+        )}
+
         <label className="text-xs font-bold block mb-2.5">
-          {service.category === 'Clinical Health' ? 'Clinic / Home visit address' : 'Service address'}
+          {isEducation
+            ? classMode === 'online'
+              ? 'Online meeting link preference / note'
+              : 'Home tuition street address'
+            : service.category === 'Clinical Health'
+              ? 'Clinic / Home visit address'
+              : 'Service address'}
           <textarea
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="House #, street, sector/block, landmark"
+            placeholder={
+              isEducation && classMode === 'online'
+                ? 'Online Video Session (Zoom / Google Meet)'
+                : 'House #, street, sector/block, landmark'
+            }
             rows={2}
             className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-sm font-normal"
           />
@@ -812,7 +952,7 @@ export function BookModal({
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Gate instructions, fault details, or allergies"
+            placeholder="Gate instructions, fault details, or learning goals"
             className="mt-1 w-full border border-ink/15 bg-white rounded-xl px-3 py-2 text-sm font-normal"
           />
         </label>
@@ -820,7 +960,7 @@ export function BookModal({
         <div className="mb-3 glass-surface rounded-2xl p-3">
           <div className="flex items-center justify-between text-[11px] font-bold text-ink/70 uppercase tracking-wider mb-1.5">
             <span>Promo Voucher</span>
-            <span className="text-wine">SAHULAT10 · CLEAN20 · FIRSTCARE</span>
+            <span className="text-wine">SAHULAT10 · EDU20 · CLEAN20 · FIRSTCARE</span>
           </div>
           <div className="flex gap-2">
             <input
@@ -942,50 +1082,147 @@ interface ServicesDirectoryProps {
   onToast: (msg: string) => void;
 }
 
-const TRADE_FILTERS = [
-  { id: 'all', theme: 'default' as TradeTheme, Icon: Wrench, label: 'All Divisions', keywords: [] as string[] },
+interface DivisionShowcaseDef {
+  id: string;
+  theme: TradeTheme;
+  galleryGroup: SahulatDivisionGroup;
+  Icon: typeof Wrench;
+  title: string;
+  shortLabel: string;
+  tagline: string;
+  coverImg: string;
+  keywords: string[];
+  subWork: Array<{ label: string; hint: string; searchTerm: string }>;
+}
+
+const DIVISION_SHOWCASES: DivisionShowcaseDef[] = [
+  {
+    id: 'plumbing',
+    theme: 'plumbing',
+    galleryGroup: 'plumbing',
+    Icon: Droplets,
+    title: 'Plumbing, Geyser & RO Water',
+    shortLabel: 'Plumbing & RO',
+    tagline: 'Acoustic leak tracing, sanitary valves, instant/storage geysers & 5-stage RO purifiers.',
+    coverImg: SAHULAT_IMAGES.plumbingGeyser,
+    keywords: ['plumb', 'geyser', 'ro', 'water', 'pipe', 'leak'],
+    subWork: [
+      { label: 'Pipe & Acoustic Leak Fix', hint: 'Concealed & under-sink joints', searchTerm: 'plumb' },
+      { label: 'Geyser Repair & Flush', hint: 'Instant gas & electric tanks', searchTerm: 'geyser' },
+      { label: '5-Stage RO Filter Care', hint: 'TDS testing & membrane swap', searchTerm: 'ro' },
+      { label: 'Water Motor & Tank Valves', hint: 'Pressure pump & float switch', searchTerm: 'plumb' },
+    ],
+  },
   {
     id: 'doctors',
-    theme: 'doctor' as TradeTheme,
+    theme: 'doctor',
+    galleryGroup: 'clinic',
     Icon: HeartPulse,
-    label: 'Doctors & Clinical',
-    keywords: ['nurs', 'gp', 'doctor', 'lab', 'phlebot', 'vitals', 'physio', 'elder'],
+    title: 'Doctors, Nursing & Home Lab',
+    shortLabel: 'Doctors & Clinic',
+    tagline: 'PMDC doctor visits, licensed RN IV/wound nursing, fasting blood draws & DPT physio.',
+    coverImg: SAHULAT_IMAGES.doctorVitals,
+    keywords: ['nurs', 'gp', 'doctor', 'lab', 'phlebot', 'vitals', 'physio', 'elder', 'medical'],
+    subWork: [
+      { label: 'PMDC Doctor Home Visit', hint: 'Vitals, ECG & prescription', searchTerm: 'doctor' },
+      { label: 'Clinical Nursing & IV', hint: 'Post-op dressing & injections', searchTerm: 'nursing' },
+      { label: 'Home Lab Phlebotomy', hint: 'Cold-chain morning blood test', searchTerm: 'lab' },
+      { label: 'DPT Elder Physiotherapy', hint: 'Orthopedic mobility & rehab', searchTerm: 'physio' },
+    ],
+  },
+  {
+    id: 'education',
+    theme: 'education',
+    galleryGroup: 'education',
+    Icon: GraduationCap,
+    title: 'Education, Quran & Madrasa',
+    shortLabel: 'Education & Tuition',
+    tagline: 'Online live classes & physical home tuition for Quran, Madrasa, Islamic Studies, Math & Science.',
+    coverImg: SAHULAT_IMAGES.eduQuranMadrasa,
+    keywords: ['tutor', 'tuition', 'quran', 'madrasa', 'islamic', 'math', 'science', 'english', 'school', 'education'],
+    subWork: [
+      { label: 'Quran & Tajweed (Home / Online)', hint: 'Certified Qari & Qariya scholars', searchTerm: 'quran' },
+      { label: 'Madrasa Hifz & Alima Track', hint: 'Structured Sabaq & Sabqi logs', searchTerm: 'madrasa' },
+      { label: '1-on-1 Physical Home Tuition', hint: 'Verified home visits by city', searchTerm: 'home tutor' },
+      { label: 'Live Online Tuition', hint: 'Interactive digital whiteboard', searchTerm: 'online' },
+      { label: 'Islamic Studies & Arabic', hint: 'Seerah, Fiqh & Dua tarbiyah', searchTerm: 'islamic' },
+      { label: 'Math, Science & English', hint: 'Primary, Matric & O-Level prep', searchTerm: 'school' },
+    ],
   },
   {
     id: 'beauty',
-    theme: 'beauty' as TradeTheme,
+    theme: 'beauty',
+    galleryGroup: 'beautician',
     Icon: Sparkles,
-    label: 'Beautician & Facial',
-    keywords: ['beaut', 'facial', 'aesthetic', 'salon', 'skin'],
+    title: 'Beautician & Bridal Studio',
+    shortLabel: 'Beautician & Salon',
+    tagline: 'Certified female aestheticians bringing clinical glow facials & bridal salon suites home.',
+    coverImg: SAHULAT_IMAGES.beautyBridal,
+    keywords: ['beaut', 'facial', 'aesthetic', 'salon', 'skin', 'bridal', 'makeup'],
+    subWork: [
+      { label: 'Clinical Glow Facial', hint: 'Sterile hydration & peel care', searchTerm: 'facial' },
+      { label: 'Bridal & Party Salon', hint: 'Female artist home prep', searchTerm: 'beautician' },
+      { label: 'Skin & Serum Therapy', hint: 'Dermatology-safe tools', searchTerm: 'skin' },
+    ],
   },
   {
     id: 'cleaning',
-    theme: 'cleaning' as TradeTheme,
+    theme: 'cleaning',
+    galleryGroup: 'cleaning',
     Icon: Sparkles,
-    label: 'Cleaning Brush',
-    keywords: ['clean', 'sanitiz', 'pest'],
-  },
-  {
-    id: 'plumbing',
-    theme: 'plumbing' as TradeTheme,
-    Icon: Droplets,
-    label: 'Plumbing & RO',
-    keywords: ['plumb', 'geyser', 'ro', 'water'],
+    title: 'Deep Cleaning & Sanitization',
+    shortLabel: 'Cleaning & Steam',
+    tagline: '160°C dry-vapor sanitization, sofa & carpet extraction, water tank & eco pest control.',
+    coverImg: SAHULAT_IMAGES.deepSanitization,
+    keywords: ['clean', 'sanitiz', 'pest', 'sofa', 'steam', 'tank'],
+    subWork: [
+      { label: '160°C Kitchen & Bath Steam', hint: 'Hospital-grade bristle scrub', searchTerm: 'sanitiz' },
+      { label: 'Sofa & Carpet Extraction', hint: 'Dry-vapor upholstery wash', searchTerm: 'sofa' },
+      { label: 'Eco Pest & Termite Shield', hint: 'Odorless family-safe gel', searchTerm: 'pest' },
+    ],
   },
   {
     id: 'electrical',
-    theme: 'electrical' as TradeTheme,
+    theme: 'electrical',
+    galleryGroup: 'electrical',
     Icon: Zap,
-    label: 'Electrical & HVAC',
-    keywords: ['electr', 'hvac', 'ac', 'appliance'],
+    title: 'Electrical, Solar & HVAC',
+    shortLabel: 'Electrical & HVAC',
+    tagline: 'Inverter AC diagnostics, DB breaker safety audits, hybrid solar UPS & home appliances.',
+    coverImg: SAHULAT_IMAGES.electricalSolar,
+    keywords: ['electr', 'hvac', 'ac', 'appliance', 'solar', 'ups', 'fridge', 'washer'],
+    subWork: [
+      { label: 'Electrical & UPS Safety', hint: 'Breaker boards & earthing', searchTerm: 'electrical' },
+      { label: 'Inverter AC & HVAC', hint: 'Jet wash, pressure & cooling', searchTerm: 'ac' },
+      { label: 'Appliance Overhaul', hint: 'Washer, fridge & oven repair', searchTerm: 'appliance' },
+    ],
   },
   {
     id: 'carpentry',
-    theme: 'carpentry' as TradeTheme,
+    theme: 'carpentry',
+    galleryGroup: 'craft',
     Icon: Hammer,
-    label: 'Carpentry & Painting',
-    keywords: ['carpent', 'lock', 'paint'],
+    title: 'Carpentry, Smart Locks & Paint',
+    shortLabel: 'Carpentry & Paint',
+    tagline: 'Precision door alignment, smart locks, kitchen cabinetry & low-VOC interior painting.',
+    coverImg: SAHULAT_IMAGES.carpentryCraft,
+    keywords: ['carpent', 'lock', 'paint', 'wood', 'cabinet', 'wall'],
+    subWork: [
+      { label: 'Carpentry & Smart Locks', hint: 'Biometric locks & cabinetry', searchTerm: 'carpentry' },
+      { label: 'Interior Wall Painting', hint: 'Low-VOC weather-shield coats', searchTerm: 'paint' },
+    ],
   },
+];
+
+const TRADE_FILTERS = [
+  { id: 'all', theme: 'default' as TradeTheme, Icon: Wrench, label: 'All Divisions', keywords: [] as string[] },
+  ...DIVISION_SHOWCASES.map((d) => ({
+    id: d.id,
+    theme: d.theme,
+    Icon: d.Icon,
+    label: d.shortLabel,
+    keywords: d.keywords,
+  })),
 ];
 
 export function ServicesDirectory({
@@ -1005,18 +1242,21 @@ export function ServicesDirectory({
   const [selectedCategory, setSelectedCategory] = useState<'All' | ServiceCategory>('All');
   const [activeFilterId, setActiveFilterId] = useState<string>('all');
   const [query, setQuery] = useState('');
+  const [featuredPhotoSrc, setFeaturedPhotoSrc] = useState<string | null>(null);
   const [detailService, setDetailService] = useState<ServiceItem | null>(null);
   const [bookingState, setBookingState] = useState<{
     service: ServiceItem;
     calc?: InitialBookingCalculator;
   } | null>(null);
+  const spotlightRef = useRef<HTMLDivElement>(null);
 
+  const activeDivision = DIVISION_SHOWCASES.find((d) => d.id === activeFilterId) || null;
   const activeFilterObj = TRADE_FILTERS.find((t) => t.id === activeFilterId) || TRADE_FILTERS[0];
   const tradeKeywords = activeFilterObj.keywords;
 
   const filteredServices = services.filter((s) => {
     const matchCat = selectedCategory === 'All' || s.category === selectedCategory;
-    const text = (s.title + ' ' + s.summary + ' ' + s.category).toLowerCase();
+    const text = (s.title + ' ' + s.summary + ' ' + s.category + ' ' + s.includedSteps.join(' ')).toLowerCase();
     const matchTrade =
       tradeKeywords.length === 0 || tradeKeywords.some((kw) => text.includes(kw));
     const matchQuery = text.includes(query.toLowerCase().trim());
@@ -1026,24 +1266,54 @@ export function ServicesDirectory({
   const handlePickCategory = (cat: 'All' | ServiceCategory) => {
     setSelectedCategory(cat);
     setActiveFilterId('all');
+    setFeaturedPhotoSrc(null);
     const nextTheme: TradeTheme =
-      cat === 'Sanitization'
-        ? 'cleaning'
-        : cat === 'Clinical Health'
-          ? 'doctor'
-          : cat === 'Home Care'
-            ? 'electrical'
-            : 'default';
+      cat === 'Education & Tuition'
+        ? 'education'
+        : cat === 'Sanitization'
+          ? 'cleaning'
+          : cat === 'Clinical Health'
+            ? 'doctor'
+            : cat === 'Home Care'
+              ? 'electrical'
+              : 'default';
     onSelectTradeTheme?.(nextTheme);
+  };
+
+  const handleSelectDivision = (div: DivisionShowcaseDef, focusSubQuery?: string) => {
+    setActiveFilterId(div.id);
+    setSelectedCategory('All');
+    setFeaturedPhotoSrc(null);
+    if (focusSubQuery !== undefined) {
+      setQuery(focusSubQuery);
+    } else {
+      setQuery('');
+    }
+    onSelectTradeTheme?.(div.theme);
+    window.setTimeout(() => {
+      spotlightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
   };
 
   const handlePickTrade = (filterItem: (typeof TRADE_FILTERS)[number]) => {
     setActiveFilterId(filterItem.id);
     setSelectedCategory('All');
+    setFeaturedPhotoSrc(null);
+    setQuery('');
     onSelectTradeTheme?.(filterItem.theme);
   };
 
-  const matchingProviders = providers.filter((p) => city === 'All' || p.city === city);
+  const matchingProviders = providers.filter((p) => {
+    const cityOk = city === 'All' || p.city === city;
+    if (!cityOk) return false;
+    if (tradeKeywords.length === 0) return true;
+    const pText = (p.specialty + ' ' + (p.subjects || []).join(' ')).toLowerCase();
+    return tradeKeywords.some((kw) => pText.includes(kw));
+  });
+
+  const activeGalleryPhotos = activeDivision
+    ? SAHULAT_GALLERY_CATALOG.filter((g) => g.group === activeDivision.galleryGroup)
+    : SAHULAT_GALLERY_CATALOG;
 
   const openBookModal = (service: ServiceItem, calc?: InitialBookingCalculator) => {
     if (!user || !token) {
@@ -1058,8 +1328,7 @@ export function ServicesDirectory({
     setBookingState({ service, calc });
   };
 
-  const emergencyCandidate =
-    filteredServices[0] || services[0];
+  const emergencyCandidate = filteredServices[0] || services[0];
 
   return (
     <div>
@@ -1068,10 +1337,10 @@ export function ServicesDirectory({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display font-extrabold text-2xl md:text-3xl">
-              {user ? `Salaam, ${user.name.split(' ')[0]}` : 'Find trusted home & health help'}
+              {user ? `Salaam, ${user.name.split(' ')[0]}` : 'All Services, All Trades & Photo Divisions'}
             </h2>
             <p className="text-cream/75 text-sm mt-1">
-              Interactive Price Calculator, 60-min Emergency Dispatch, ID-verified trades &amp; PIN protection.
+              Click any division card below (Plumber, Doctor &amp; Clinic, Education &amp; Quran, Beautician, Cleaning, Electrical, Carpentry) to inspect its photos, every sub-service &amp; verified specialists.
             </p>
           </div>
           {user?.role === 'customer' && onGoWallet && (
@@ -1097,7 +1366,7 @@ export function ServicesDirectory({
                 onSelectTradeTheme?.(inferred);
               }
             }}
-            placeholder="Search plumber, clinical nurse, AC inverter, painting, facial..."
+            placeholder="Search plumber, doctor, Quran tutor, online tuition, beautician, AC, painting..."
             className="flex-1 rounded-xl px-4 py-3 text-sm bg-white/90 backdrop-blur-md text-ink focus:outline-none border border-white/40"
             aria-label="Search services"
           />
@@ -1114,6 +1383,277 @@ export function ServicesDirectory({
             ))}
           </select>
         </div>
+      </div>
+
+      {/* Interactive 7-Division Visual Cards Showcase (Click Any Division to Expand Photos & All Sub-Work) */}
+      <section className="mb-8">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-wine">
+              <Layers className="w-3.5 h-3.5" />
+              <span>TAP A DIVISION TO VIEW ALL WORK &amp; PHOTOS</span>
+            </span>
+            <h3 className="font-display font-extrabold text-2xl text-ink mt-0.5">
+              Every Sahulat Service Division on One Page
+            </h3>
+          </div>
+          {(activeFilterId !== 'all' || selectedCategory !== 'All' || query) && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveFilterId('all');
+                setSelectedCategory('All');
+                setQuery('');
+                setFeaturedPhotoSrc(null);
+                onSelectTradeTheme?.('default');
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-bold bg-ink text-cream px-4 py-2 rounded-full hover:bg-wine transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Show All 7 Divisions</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {DIVISION_SHOWCASES.map((div) => {
+            const Icon = div.Icon;
+            const isSelected = activeFilterId === div.id;
+            const divServices = services.filter((s) => {
+              const t = (s.title + ' ' + s.summary + ' ' + s.category).toLowerCase();
+              return div.keywords.some((kw) => t.includes(kw));
+            });
+            const divPhotos = SAHULAT_GALLERY_CATALOG.filter((g) => g.group === div.galleryGroup);
+            const minPrice = divServices.length
+              ? Math.min(...divServices.map((s) => s.basePrice))
+              : 1500;
+
+            return (
+              <motion.button
+                key={div.id}
+                type="button"
+                whileHover={{ y: -4 }}
+                onClick={() => handleSelectDivision(div)}
+                className={`group text-left rounded-3xl overflow-hidden border transition flex flex-col justify-between shadow-md ${
+                  isSelected
+                    ? 'border-wine ring-2 ring-wine bg-ink text-cream shadow-2xl'
+                    : 'glass-surface border-ink/10 hover:border-wine/50 text-ink'
+                }`}
+              >
+                <div>
+                  <div className="relative h-36 bg-ink overflow-hidden">
+                    <img
+                      src={div.coverImg}
+                      alt={div.title}
+                      className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B0708]/92 via-[#0B0708]/25 to-transparent" />
+                    <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 glass-pill text-cream text-[10px] font-bold px-2.5 py-1 rounded-full">
+                      <Icon className="w-3 h-3 text-gold" />
+                      <span>{divPhotos.length} Photos</span>
+                    </div>
+                    <span className="absolute top-2.5 right-2.5 bg-wine text-cream text-[10px] font-bold px-2.5 py-1 rounded-full">
+                      {divServices.length} Services
+                    </span>
+                    <div className="absolute bottom-2.5 left-3 right-3 text-cream">
+                      <h4 className="font-display font-bold text-base leading-tight">{div.title}</h4>
+                    </div>
+                  </div>
+
+                  {/* Mini Strip of Division Sub-Photos */}
+                  {divPhotos.length > 1 && (
+                    <div className="grid grid-cols-3 gap-1 p-2 pb-0">
+                      {divPhotos.slice(0, 3).map((p) => (
+                        <div key={p.id} className="h-11 rounded-lg overflow-hidden bg-ink/10">
+                          <img src={p.src} alt={p.label} className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="p-3.5">
+                    <p
+                      className={`text-xs leading-relaxed line-clamp-2 ${
+                        isSelected ? 'text-cream/80' : 'text-ink/70'
+                      }`}
+                    >
+                      {div.tagline}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-1">
+                      {div.subWork.slice(0, 3).map((sw) => (
+                        <span
+                          key={sw.label}
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            isSelected
+                              ? 'bg-white/15 text-cream'
+                              : 'bg-wine/8 text-wine border border-wine/15'
+                          }`}
+                        >
+                          {sw.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`px-3.5 py-2.5 border-t flex items-center justify-between text-xs font-bold ${
+                    isSelected
+                      ? 'border-white/15 text-gold'
+                      : 'border-ink/10 text-wine'
+                  }`}
+                >
+                  <span>From {formatPKR(minPrice)}</span>
+                  <span className="inline-flex items-center gap-1">
+                    {isSelected ? 'Viewing Details' : 'See all work & photos'}
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Active Division Spotlight Drawer: Photos + All Sub-Work + Matching Pros */}
+      <div ref={spotlightRef}>
+        <AnimatePresence mode="wait">
+          {activeDivision && (
+            <motion.section
+              key={activeDivision.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28 }}
+              className="mb-8 rounded-[2rem] bg-ink text-cream border border-white/15 p-5 sm:p-7 shadow-2xl space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-gold">
+                    <activeDivision.Icon className="w-3.5 h-3.5" />
+                    <span>DIVISION WORK &amp; GALLERY INSPECTOR</span>
+                  </span>
+                  <h3 className="font-display font-extrabold text-2xl md:text-3xl mt-1">
+                    {activeDivision.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-cream/75 mt-1 max-w-2xl">
+                    {activeDivision.tagline}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveFilterId('all');
+                    setQuery('');
+                    setFeaturedPhotoSrc(null);
+                    onSelectTradeTheme?.('default');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/12 hover:bg-wine text-cream text-xs font-bold px-4 py-2 transition"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Close Division Filter</span>
+                </button>
+              </div>
+
+              <div className="grid lg:grid-cols-12 gap-5 items-start">
+                {/* Division Photos Gallery */}
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="relative h-56 sm:h-64 rounded-2xl overflow-hidden border border-white/15 bg-black">
+                    <img
+                      src={featuredPhotoSrc || activeGalleryPhotos[0]?.src || activeDivision.coverImg}
+                      alt={activeDivision.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
+                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-gold">
+                          {
+                            (
+                              activeGalleryPhotos.find((g) => g.src === featuredPhotoSrc) ||
+                              activeGalleryPhotos[0]
+                            )?.role
+                          }
+                        </div>
+                        <div className="font-display font-bold text-base text-cream">
+                          {
+                            (
+                              activeGalleryPhotos.find((g) => g.src === featuredPhotoSrc) ||
+                              activeGalleryPhotos[0]
+                            )?.label
+                          }
+                        </div>
+                      </div>
+                      <span className="glass-pill text-[11px] font-bold px-3 py-1 rounded-full">
+                        {activeGalleryPhotos.length} Verified Photos
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                    {activeGalleryPhotos.map((photo) => {
+                      const active =
+                        (featuredPhotoSrc || activeGalleryPhotos[0]?.src) === photo.src;
+                      return (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => setFeaturedPhotoSrc(photo.src)}
+                          className={`group relative h-20 rounded-xl overflow-hidden border text-left transition ${
+                            active
+                              ? 'border-gold ring-2 ring-gold/70'
+                              : 'border-white/15 opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          <img src={photo.src} alt={photo.label} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                          <span className="absolute bottom-1 left-1.5 right-1.5 text-[10px] font-bold text-cream truncate">
+                            {photo.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* All Specific Sub-Work Inside Selected Division */}
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-widest text-gold">
+                    Included Work &amp; Specialties ({activeDivision.subWork.length})
+                  </div>
+                  <div className="grid gap-2">
+                    {activeDivision.subWork.map((sw) => {
+                      const focused = query.toLowerCase().trim() === sw.searchTerm.toLowerCase();
+                      return (
+                        <button
+                          key={sw.label}
+                          type="button"
+                          onClick={() => setQuery(focused ? '' : sw.searchTerm)}
+                          className={`w-full text-left rounded-2xl p-3 border transition flex items-center justify-between gap-2 ${
+                            focused
+                              ? 'bg-wine border-gold text-cream'
+                              : 'bg-white/8 border-white/10 hover:border-gold/50 text-cream'
+                          }`}
+                        >
+                          <div>
+                            <div className="font-bold text-sm flex items-center gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-gold shrink-0" />
+                              <span>{sw.label}</span>
+                            </div>
+                            <div className="text-[11px] text-cream/70 pl-5 mt-0.5">{sw.hint}</div>
+                          </div>
+                          <span className="text-[11px] font-bold text-gold shrink-0">
+                            {focused ? 'Show all' : 'Filter →'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Prominent Emergency Service Banner */}
@@ -1147,7 +1687,7 @@ export function ServicesDirectory({
       {/* Category Pills & Live Trade Header Animation Switcher */}
       <div className="space-y-3 mb-6">
         <div className="flex flex-wrap gap-2">
-          {(['All', 'Home Care', 'Clinical Health', 'Sanitization'] as const).map((cat) => (
+          {(['All', 'Home Care', 'Clinical Health', 'Sanitization', 'Education & Tuition'] as const).map((cat) => (
             <button
               key={cat}
               type="button"
@@ -1165,7 +1705,7 @@ export function ServicesDirectory({
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-widest text-ink/55 mr-1">
-            Specialties &amp; Live Header Physics:
+            Quick Division Filter:
           </span>
           {TRADE_FILTERS.map((tr) => {
             const Icon = tr.Icon;
@@ -1195,7 +1735,11 @@ export function ServicesDirectory({
 
       {/* Live Services Grid */}
       <h3 className="font-display font-bold text-xl mb-3">
-        {selectedCategory === 'All' ? 'Verified Service Divisions' : `${selectedCategory} Services`}{' '}
+        {activeDivision
+          ? `${activeDivision.title} Services`
+          : selectedCategory === 'All'
+            ? 'All Bookable Sahulat Services'
+            : `${selectedCategory} Services`}{' '}
         <span className="text-ink/45 font-normal text-base">({filteredServices.length})</span>
       </h3>
 
@@ -1229,6 +1773,12 @@ export function ServicesDirectory({
             <div className="p-4 flex-1 flex flex-col justify-between">
               <div>
                 <p className="text-xs text-ink/70 leading-relaxed line-clamp-2">{svc.summary}</p>
+                {svc.category === 'Education & Tuition' && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-bold text-wine bg-wine/8 px-2.5 py-1 rounded-full">
+                    <Laptop className="w-3 h-3" />
+                    <span>Online &amp; Physical Home Class Modes Available</span>
+                  </div>
+                )}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {svc.includedSteps.slice(0, 2).map((step) => (
                     <span
@@ -1256,7 +1806,11 @@ export function ServicesDirectory({
                     onClick={() => openBookModal(svc)}
                     className="bg-wine text-cream text-xs font-bold px-4 py-2 rounded-full hover:bg-wined transition"
                   >
-                    {svc.category === 'Clinical Health' ? 'Book visit' : 'Book now'}
+                    {svc.category === 'Clinical Health'
+                      ? 'Book visit'
+                      : svc.category === 'Education & Tuition'
+                        ? 'Book class'
+                        : 'Book now'}
                   </button>
                 </div>
 
@@ -1267,7 +1821,7 @@ export function ServicesDirectory({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 glass-pill-light text-ink text-xs font-bold py-1.5 rounded-full hover:border-wine transition"
                   >
                     <Calculator className="w-3.5 h-3.5 text-wine" />
-                    <span>Price Calculator &amp; Reviews</span>
+                    <span>Price Calculator &amp; Details</span>
                   </button>
                   <button
                     type="button"
@@ -1289,11 +1843,58 @@ export function ServicesDirectory({
         <p className="text-sm text-ink/60 py-8 text-center">No services match your search filter.</p>
       )}
 
+      {/* Full Multi-Division Photo Vault on Unified Services Page */}
+      {activeFilterId === 'all' && (
+        <section className="mt-10 pt-8 border-t border-ink/10">
+          <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-wine">
+                COMPLETE SAHOOLAT PHOTO ARCHIVE ({SAHULAT_GALLERY_CATALOG.length} PHOTOS)
+              </span>
+              <h3 className="font-display font-bold text-xl mt-0.5">
+                Tap Any Photo to Open That Division&apos;s Work
+              </h3>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {SAHULAT_GALLERY_CATALOG.map((item) => {
+              const targetDiv = DIVISION_SHOWCASES.find((d) => d.galleryGroup === item.group);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (targetDiv) {
+                      handleSelectDivision(targetDiv);
+                      setFeaturedPhotoSrc(item.src);
+                    }
+                  }}
+                  className="group relative h-28 rounded-2xl overflow-hidden bg-ink border border-ink/10 text-left shadow-sm"
+                >
+                  <img
+                    src={item.src}
+                    alt={item.label}
+                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+                  <div className="absolute bottom-2 left-2 right-2">
+                    <div className="text-[11px] font-bold text-cream truncate">{item.label}</div>
+                    <div className="text-[10px] text-gold truncate">{item.role}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Approved Live Specialists Bar */}
       {matchingProviders.length > 0 && (
         <div className="mt-10 pt-8 border-t border-ink/10">
           <h3 className="font-display font-bold text-xl mb-3">
-            Active Verified Specialists {city !== 'All' ? `in ${city}` : ''}
+            {activeDivision ? `${activeDivision.shortLabel} Specialists` : 'Active Verified Specialists'}{' '}
+            {city !== 'All' ? `in ${city}` : ''}
           </h3>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {matchingProviders.map((p) => (
@@ -1363,10 +1964,15 @@ export function ProvidersPage({
   setCity: (c: string) => void;
   setPub: (r: PublicRoute) => void;
 }) {
-  const [specFilter, setSpecFilter] = useState<'all' | 'doctors' | 'beauty' | 'physio' | 'plumb' | 'elec' | 'clean' | 'carp'>('all');
+  const [specFilter, setSpecFilter] = useState<'all' | 'edu' | 'doctors' | 'beauty' | 'physio' | 'plumb' | 'elec' | 'clean' | 'carp'>('all');
 
   const fieldTabs = [
-    { id: 'all', label: 'All Specialists', match: () => true },
+    { id: 'all', label: 'All Specialists & Tutors', match: () => true },
+    {
+      id: 'edu',
+      label: 'Tutors, Quran & Madrasa',
+      match: (t: string) => /tutor|tuition|quran|madrasa|islamic|math|science|english|qari|alima|school|education/.test(t),
+    },
     {
       id: 'doctors',
       label: 'Doctors & Nurses',
@@ -1406,7 +2012,7 @@ export function ProvidersPage({
 
   const activeField = fieldTabs.find((f) => f.id === specFilter) || fieldTabs[0];
   const filtered = providers.filter(
-    (p) => (city === 'All' || p.city === city) && activeField.match(p.specialty.toLowerCase())
+    (p) => (city === 'All' || p.city === city) && activeField.match((p.specialty + ' ' + (p.subjects || []).join(' ')).toLowerCase())
   );
   const filteredServices = services.filter((s) =>
     activeField.match((s.title + ' ' + s.summary + ' ' + s.category).toLowerCase())
@@ -1415,15 +2021,15 @@ export function ProvidersPage({
   return (
     <div>
       <PageHero
-        title="Providers"
-        sub="Every doctor, nurse, lab technician, beautician, electrician, plumber, and sanitization specialist is CNIC-checked & approved by admins before dispatch."
+        title="Verified Specialists"
+        sub="Every doctor, nurse, beautician, Qari, Alima, home tutor, electrician, and sanitization specialist is CNIC-checked & approved by admins before dispatch."
         img={SAHULAT_IMAGES.specialistBanner}
         theme="carpentry"
         gallery={[
+          { src: SAHULAT_IMAGES.eduQuranMadrasa, label: 'Quran & Madrasa', role: 'Qari & Alima' },
           { src: SAHULAT_IMAGES.doctorVitals, label: 'PMDC Doctors', role: 'Clinic & Vitals' },
           { src: SAHULAT_IMAGES.beautyBridal, label: 'Beauticians', role: 'Bridal & Facial' },
-          { src: SAHULAT_IMAGES.plumbingGeyser, label: 'Plumbers & RO', role: 'Geyser & Pipe' },
-          { src: SAHULAT_IMAGES.electricalSolar, label: 'Solar & HVAC', role: 'UPS & Wiring' },
+          { src: SAHULAT_IMAGES.eduHomeTutor, label: 'Home & Online Tutors', role: 'Math & Science' },
         ]}
       />
 
@@ -1715,7 +2321,7 @@ export function AboutPage() {
 
         <div>
           <h3 className="font-display font-extrabold text-2xl md:text-3xl mb-4">
-            Complete 27-Photo Sahulat Uniformed Fleet
+            Complete 32-Photo Sahulat Specialists &amp; Educators Fleet
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {SAHULAT_GALLERY_CATALOG.map((item) => (

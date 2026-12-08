@@ -3,21 +3,26 @@ import { motion } from 'motion/react';
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   Calculator,
   CheckCircle2,
   Droplets,
+  GraduationCap,
   HeartPulse,
+  Laptop,
   MapPin,
   MessageCircle,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  UserCheck,
   Zap,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type {
   BookingStatus,
   BookingRecord,
+  EducationClassMode,
   PublicProvider,
   PublicUser,
   ServiceItem,
@@ -1268,6 +1273,411 @@ export function TrackOrderPage({
           </button>
         </div>
       </main>
+    </div>
+  );
+}
+
+/* =====================================================================
+ * 6. EDUCATION, HOME TUTORS, ONLINE TUITION & QURAN / MADRASA STUDIO
+ * ===================================================================== */
+const ACADEMIC_PILLARS = [
+  {
+    title: 'Home Tutors (1-on-1)',
+    mode: 'physical' as EducationClassMode,
+    detail: 'CNIC-verified male & female tutors visiting your home in Karachi, Lahore & Islamabad.',
+  },
+  {
+    title: 'Online Live Tuition',
+    mode: 'online' as EducationClassMode,
+    detail: 'Interactive Zoom/Meet whiteboard classes with weekly quizzes & flexible evening timings.',
+  },
+  {
+    title: 'Mathematics, Science & English',
+    mode: 'physical' as EducationClassMode,
+    detail: 'Matric, FSc, O-Level & A-Level past papers, lab prep, spoken English & essay mastery.',
+  },
+  {
+    title: 'Primary & School Subjects',
+    mode: 'physical' as EducationClassMode,
+    detail: 'Daily homework supervision, Urdu/English reading, and monthly parent progress logs.',
+  },
+];
+
+const ISLAMIC_PILLARS = [
+  {
+    title: 'Quran Teaching (Nazra & Tajweed)',
+    mode: 'online' as EducationClassMode,
+    detail: 'Makharij, Noorani Qaida, and fluent Tajweed taught by certified Qari & Qariya scholars.',
+  },
+  {
+    title: 'Madrasa Education & Hifz Track',
+    mode: 'physical' as EducationClassMode,
+    detail: 'Structured Sabaq, Sabqi, Manzil memorization & Masnoon Duas at home or online.',
+  },
+  {
+    title: 'Islamic Studies & Arabic',
+    mode: 'online' as EducationClassMode,
+    detail: 'Seerah, Fiqh essentials, Arabic grammar, and O-Level Islamiyat exam coaching.',
+  },
+  {
+    title: 'Female Alima & Kids Scholars',
+    mode: 'physical' as EducationClassMode,
+    detail: 'Background-checked female scholars available for home sisters & children tuition.',
+  },
+];
+
+export function EducationStudioPage(props: StudioCommonProps) {
+  const [replayKey, setReplayKey] = useState(0);
+  const [modeFilter, setModeFilter] = useState<'all' | 'online' | 'physical' | 'quran' | 'academic'>('all');
+  const { openBook, openDetail, modal } = useStudioBooking(props);
+
+  const eduServices = props.services.filter((s) => s.category === 'Education & Tuition');
+  const eduProviders = (props.providers || []).filter((p) => {
+    const cityMatch = props.city === 'All' || p.city === props.city;
+    const isEdu = /tutor|tuition|quran|madrasa|islamic|math|science|english|qari|alima|school/i.test(
+      `${p.specialty} ${(p.subjects || []).join(' ')}`
+    );
+    if (!cityMatch || !isEdu) return false;
+    if (modeFilter === 'online') return (p.classModes || []).includes('online') || /online/i.test(p.specialty);
+    if (modeFilter === 'physical') return (p.classModes || []).includes('physical') || !/online only/i.test(p.specialty);
+    if (modeFilter === 'quran') return /quran|madrasa|islamic|qari|alima|hifz/i.test(p.specialty);
+    if (modeFilter === 'academic') return /math|science|english|school|tutor|stem/i.test(p.specialty);
+    return true;
+  });
+
+  const visibleServices = eduServices.filter((s) => {
+    const hay = `${s.title} ${s.summary}`.toLowerCase();
+    if (modeFilter === 'quran') return /quran|madrasa|islamic|hifz/.test(hay);
+    if (modeFilter === 'academic') return /tutor|school|math|science|english/.test(hay);
+    if (modeFilter === 'online') return /online|quran|islamic/.test(hay);
+    if (modeFilter === 'physical') return /home|madrasa|school|quran|islamic/.test(hay);
+    return true;
+  });
+
+  const findServiceForPillar = (title: string) => {
+    const lower = title.toLowerCase();
+    return (
+      eduServices.find((s) => {
+        if (lower.includes('quran')) return s.title.toLowerCase().includes('quran');
+        if (lower.includes('madrasa')) return s.title.toLowerCase().includes('madrasa');
+        if (lower.includes('islamic')) return s.title.toLowerCase().includes('islamic');
+        if (lower.includes('online')) return s.title.toLowerCase().includes('online');
+        if (lower.includes('primary') || lower.includes('school')) return s.title.toLowerCase().includes('school');
+        return s.title.toLowerCase().includes('home tutor');
+      }) || eduServices[0] || props.services[0]
+    );
+  };
+
+  return (
+    <div>
+      <PageHero
+        title="Education & Tuition"
+        sub="Verified Home Tutors, Live Online Tuition, Madrasa Hifz, Quran Teaching (Tajweed), Islamic Studies, and Mathematics, Science & English."
+        img={SAHULAT_IMAGES.eduQuranMadrasa}
+        theme="education"
+        replayKey={replayKey}
+        onReplay={() => setReplayKey((k) => k + 1)}
+        gallery={[
+          { src: SAHULAT_IMAGES.eduQuranMadrasa, label: 'Quran & Madrasa Hifz', role: 'Qari & Alima' },
+          { src: SAHULAT_IMAGES.eduHomeTutor, label: 'Home Tutors (1-on-1)', role: 'Math & Physics' },
+          { src: SAHULAT_IMAGES.eduOnlineTuition, label: 'Live Online Tuition', role: 'Interactive Board' },
+          { src: SAHULAT_IMAGES.eduIslamicStudies, label: 'Islamic & School Studies', role: 'Arabic & English' },
+        ]}
+      />
+
+      <main className="max-w-6xl mx-auto px-4 py-10 space-y-12">
+        {/* Filter Bar + EDU20 Banner */}
+        <section className="rounded-3xl glass-surface-strong p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['all', 'All Education & Quran'],
+                ['online', 'Online Tuition'],
+                ['physical', 'Physical / Home Tuition'],
+                ['quran', 'Quran & Madrasa'],
+                ['academic', 'Math, Science & English'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setModeFilter(id);
+                  setReplayKey((k) => k + 1);
+                }}
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition ${
+                  modeFilter === id
+                    ? 'bg-wine text-cream shadow-md'
+                    : 'glass-pill-light text-ink hover:border-wine'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-wine/10 border border-wine/20 px-4 py-2 text-xs font-bold text-wine">
+            <GraduationCap className="w-4 h-4" />
+            <span>Promo EDU20: 20% OFF Tuition &amp; Quran</span>
+          </div>
+        </section>
+
+        {/* Distinct Dual Curriculum Architecture (Not Repeated Simple Cards) */}
+        <section className="grid lg:grid-cols-2 gap-6 items-stretch">
+          {/* Academic & School Tuition Split Panel */}
+          <div className="rounded-[2rem] glass-surface overflow-hidden flex flex-col border border-ink/10">
+            <div className="relative h-52 bg-ink">
+              <img
+                src={SAHULAT_IMAGES.eduHomeTutor}
+                alt="Home and Online Academic Tutors"
+                className="w-full h-full object-cover opacity-90"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
+              <div className="absolute bottom-4 left-5 right-5 text-cream">
+                <span className="glass-pill text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full">
+                  Academic Track · Online &amp; Physical
+                </span>
+                <h2 className="font-display font-extrabold text-2xl mt-2">
+                  Home Tutors, School Subjects &amp; Online Tuition
+                </h2>
+              </div>
+            </div>
+            <div className="p-5 sm:p-6 space-y-3 flex-1 flex flex-col justify-between">
+              <div className="space-y-2.5">
+                {ACADEMIC_PILLARS.map((item) => {
+                  const matchedSvc = findServiceForPillar(item.title);
+                  return (
+                    <div
+                      key={item.title}
+                      className="rounded-2xl bg-cream/70 border border-ink/10 p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-display font-bold text-sm text-ink">{item.title}</span>
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-wine/10 text-wine">
+                            {item.mode === 'online' ? 'Online' : 'Physical / Online'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-ink/65 mt-0.5 leading-snug">{item.detail}</p>
+                      </div>
+                      {matchedSvc && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openBook(matchedSvc, {
+                              classMode: item.mode,
+                              promoCode: 'EDU20',
+                            })
+                          }
+                          className="shrink-0 bg-wine text-cream text-xs font-bold px-3.5 py-2 rounded-full hover:bg-wined transition"
+                        >
+                          Book
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Quran, Madrasa & Islamic Studies Split Panel */}
+          <div className="rounded-[2rem] bg-ink text-cream overflow-hidden flex flex-col border border-white/15 shadow-2xl">
+            <div className="relative h-52 bg-ink">
+              <img
+                src={SAHULAT_IMAGES.eduQuranMadrasa}
+                alt="Quran Teaching and Madrasa Hifz Education"
+                className="w-full h-full object-cover opacity-90"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/35 to-transparent" />
+              <div className="absolute bottom-4 left-5 right-5 text-cream">
+                <span className="glass-pill text-[10px] font-bold uppercase tracking-widest text-gold px-3 py-1 rounded-full">
+                  Dini &amp; Madrasa Track · Certified Qari &amp; Alima
+                </span>
+                <h2 className="font-display font-extrabold text-2xl mt-2">
+                  Quran Teaching, Madrasa &amp; Islamic Studies
+                </h2>
+              </div>
+            </div>
+            <div className="p-5 sm:p-6 space-y-3 flex-1 flex flex-col justify-between">
+              <div className="space-y-2.5">
+                {ISLAMIC_PILLARS.map((item) => {
+                  const matchedSvc = findServiceForPillar(item.title);
+                  return (
+                    <div
+                      key={item.title}
+                      className="rounded-2xl bg-white/10 border border-white/10 p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-display font-bold text-sm text-cream">{item.title}</span>
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold/20 text-gold">
+                            {item.mode === 'online' ? 'Online / Home' : 'Home / Madrasa'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-cream/70 mt-0.5 leading-snug">{item.detail}</p>
+                      </div>
+                      {matchedSvc && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openBook(matchedSvc, {
+                              classMode: item.mode,
+                              promoCode: 'EDU20',
+                            })
+                          }
+                          className="shrink-0 bg-cream text-ink text-xs font-bold px-3.5 py-2 rounded-full hover:bg-gold transition"
+                        >
+                          Book
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Verified Tutors & Scholars Roster */}
+        {eduProviders.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-widest text-wine">
+                  VERIFIED EDUCATORS &amp; QARI / ALIMA ROSTER
+                </span>
+                <h3 className="font-display font-extrabold text-2xl mt-0.5">
+                  Tutors &amp; Islamic Scholars ({eduProviders.length})
+                </h3>
+                <p className="text-xs text-ink/60 mt-0.5">
+                  Book either Live Online Sessions or Physical Home Visits with verified credentials.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {eduProviders.map((tutor, idx) => {
+                const matchedSvc = findServiceForPillar(tutor.specialty);
+                const img = getServiceImage(tutor.specialty, 'Education & Tuition');
+                const modes = tutor.classModes?.length ? tutor.classModes : (['online', 'physical'] as EducationClassMode[]);
+                return (
+                  <motion.article
+                    key={tutor.id}
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.35, delay: idx * 0.05 }}
+                    className="tilt rounded-3xl glass-surface overflow-hidden flex flex-col"
+                  >
+                    <div className="relative h-44 bg-ink">
+                      <img src={img} alt={tutor.name} className="w-full h-full object-cover opacity-90" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
+                      <span className="absolute top-3 right-3 glass-surface-strong text-ink text-xs font-bold rounded-full px-2.5 py-1">
+                        ★ {tutor.rating.toFixed(1)}
+                      </span>
+                      <div className="absolute top-3 left-3 flex gap-1">
+                        {modes.map((m) => (
+                          <span
+                            key={m}
+                            className="inline-flex items-center gap-1 glass-pill text-cream text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                          >
+                            {m === 'online' ? <Laptop className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
+                            <span>{m === 'online' ? 'Online' : 'Home Visit'}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <div className="absolute bottom-3 left-4 right-4 text-cream">
+                        <div className="text-[11px] font-semibold text-gold">
+                          {tutor.city} · {tutor.experienceYears} yrs teaching exp
+                        </div>
+                        <h4 className="font-display font-bold text-lg leading-tight">{tutor.name}</h4>
+                        <div className="text-xs text-cream/80 truncate">{tutor.specialty}</div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      {tutor.subjects && tutor.subjects.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {tutor.subjects.slice(0, 4).map((subj) => (
+                            <span
+                              key={subj}
+                              className="text-[11px] bg-wine/10 text-wine font-semibold px-2.5 py-0.5 rounded-full"
+                            >
+                              {subj}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="pt-3 border-t border-ink/10 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-mono font-bold text-sm text-wine">
+                            {formatPKR(matchedSvc?.basePrice || tutor.basePrice)}
+                          </div>
+                          <div className="text-[11px] text-ink/55 tabular-nums">
+                            {tutor.jobsCompleted} classes · {tutor.available ? 'Accepting Students' : 'Waitlist'}
+                          </div>
+                        </div>
+                        {matchedSvc && (
+                          <div className="flex gap-1.5">
+                            {modes.includes('online') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openBook(matchedSvc, {
+                                    classMode: 'online',
+                                    promoCode: 'EDU20',
+                                  })
+                                }
+                                className="border border-wine/30 text-wine hover:bg-wine hover:text-cream text-[11px] font-bold px-3 py-1.5 rounded-full transition"
+                              >
+                                Online
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openBook(matchedSvc, {
+                                  classMode: modes.includes('physical') ? 'physical' : 'online',
+                                  promoCode: 'EDU20',
+                                })
+                              }
+                              className="bg-wine text-cream text-[11px] font-bold px-3.5 py-1.5 rounded-full hover:bg-wined transition"
+                            >
+                              Book Class
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Complete Education & Tuition Services Catalog */}
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-wine">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>TUITION &amp; MADRASA PROGRAMS</span>
+              </span>
+              <h3 className="font-display font-extrabold text-2xl mt-0.5">
+                All Education &amp; Tuition Packages ({visibleServices.length})
+              </h3>
+            </div>
+          </div>
+          <ServiceGrid
+            items={visibleServices.length ? visibleServices : eduServices}
+            onBook={(svc) => openBook(svc, { promoCode: 'EDU20' })}
+            onInspect={openDetail}
+          />
+        </div>
+      </main>
+      {modal}
     </div>
   );
 }

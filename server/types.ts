@@ -2,7 +2,11 @@ export type UserRole = 'customer' | 'provider' | 'admin';
 
 export type ApprovalStatus = 'approved' | 'pending' | 'suspended';
 
-export type ServiceCategory = 'Home Care' | 'Clinical Health' | 'Sanitization';
+export type ServiceCategory =
+  | 'Home Care'
+  | 'Clinical Health'
+  | 'Sanitization'
+  | 'Education & Tuition';
 
 export type UrgencyLevel = 'standard' | 'priority' | 'emergency';
 
@@ -39,6 +43,8 @@ export interface UserRecord {
   walletBalance: number;
   available?: boolean;
   docsSubmitted?: boolean;
+  subjects?: string[];
+  classModes?: Array<'online' | 'physical'>;
   passwordHash: string;
   createdAt: string;
 }
@@ -56,6 +62,8 @@ export interface PublicProvider {
   basePrice: number;
   experienceYears: number;
   available: boolean;
+  subjects?: string[];
+  classModes?: Array<'online' | 'physical'>;
 }
 
 export interface ServiceItem {
@@ -88,6 +96,10 @@ export interface BookingRecord {
   isEmergency?: boolean;
   scopeUnits?: number;
   addons?: string[];
+  classMode?: 'online' | 'physical';
+  subjectFocus?: string;
+  schedulePreference?: string;
+  gradeOrLevel?: string;
   payMethod: PaymentMethod;
   scheduledDate: string;
   scheduledSlot: string;
@@ -123,6 +135,28 @@ export interface ReviewRecord {
   rating: number;
   comment: string;
   createdAt: string;
+}
+
+export type ComplaintStatus = 'open' | 'investigating' | 'resolved' | 'dismissed';
+
+export type ComplaintCategory = 'quality' | 'conduct' | 'billing' | 'tuition' | 'safety' | 'other';
+
+export interface ComplaintRecord {
+  id: string;
+  referenceCode: string;
+  bookingId?: string;
+  bookingRef?: string;
+  customerId: string;
+  customerName: string;
+  providerId?: string;
+  providerName?: string;
+  subject: string;
+  category: ComplaintCategory;
+  description: string;
+  status: ComplaintStatus;
+  adminResolution?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MaintenanceReminder {
@@ -189,7 +223,16 @@ export interface AuditLogEntry {
   actorName: string;
   actorRole: UserRole;
   action: string;
-  targetType: 'booking' | 'service' | 'user' | 'auth' | 'wallet' | 'passport' | 'review';
+  targetType:
+    | 'booking'
+    | 'service'
+    | 'user'
+    | 'auth'
+    | 'wallet'
+    | 'passport'
+    | 'review'
+    | 'complaint'
+    | 'category';
   targetId: string;
   details: string;
   createdAt: string;
