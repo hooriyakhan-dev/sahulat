@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import express, { type Request, type Response } from 'express';
-import { askSahulatConcierge, type ConciergeTurn } from './aiConcierge';
-import { db } from './db';
+import { askSahulatConcierge, type ConciergeTurn } from './aiConcierge.js';
+import { db } from './db.js';
 import {
   cleanEmail,
   cleanPositiveNumber,
@@ -15,7 +15,7 @@ import {
   toPublicUser,
   verifyPassword,
   type AuthenticatedRequest,
-} from './security';
+} from './security.js';
 import type {
   BookingRecord,
   BookingStatus,
@@ -32,7 +32,7 @@ import type {
   UrgencyLevel,
   UserRecord,
   UserRole,
-} from './types';
+} from './types.js';
 
 const URGENCY_MULTIPLIER: Record<UrgencyLevel, number> = {
   standard: 1,
